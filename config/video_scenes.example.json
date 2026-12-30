@@ -1,0 +1,14 @@
+{
+  "video": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "scenes": [
+    {"image": "../assets/visuals/scene_01.png", "duration": 8},
+    {"image": "../assets/visuals/scene_02.png", "duration": 12},
+    {"image": "../assets/visuals/scene_03.png", "duration": 14},
+    {"image": "../assets/visuals/scene_04.png", "duration": 12},
+    {"image": "../assets/visuals/scene_05.png", "duration": 14}
+  ]
+}

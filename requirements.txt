@@ -1,2 +1,2 @@
-﻿edge-tts==7.4.3
+edge-tts==7.4.3
 python-dotenv==1.2.5

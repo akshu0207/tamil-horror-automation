@@ -1,7 +1,6 @@
-﻿# Python
+# Python
 __pycache__/
 *.py[cod]
-*.pyd
 .pytest_cache/
 .coverage
 htmlcov/
@@ -11,22 +10,22 @@ htmlcov/
 venv/
 env/
 
-# Secrets
+# Secrets and local environment
 .env
 .env.*
 !.env.example
 
-# Generated files
+# Generated output (keep tracked sample assets and source stories)
+output/videos/
+output/renders/
 *.log
 *.tmp
 
-# IDE
+# IDE / OS
 .vscode/
 .idea/
-
-# OS
 .DS_Store
 Thumbs.db
 
-# Project archives
+# Local archives
 horror_automation.zip
