@@ -1,0 +1,25 @@
+﻿{
+    "narration": "assets/audio/rendu_muzham_poo_preview.mp3",
+    "music": "assets/sound_effects/dark_ambient.mp3",
+    "narration_volume": 1.0,
+    "music_volume": 0.15,
+    "music_fade_start": 45,
+    "music_fade_duration": 7,
+    "sound_effects": [
+        {
+            "file": "assets/sound_effects/creaking_footsteps.mp3",
+            "start": 27,
+            "source_start": 0,
+            "duration": 3,
+            "volume": 0.35
+        },
+        {
+            "file": "assets/sound_effects/horror_stinger.mp3",
+            "start": 53,
+            "source_start": 0,
+            "duration": 2.5,
+            "volume": 0.55
+        }
+    ],
+    "output": "output/audio_previews/rendu_muzham_poo_horror_mix.mp3"
+}

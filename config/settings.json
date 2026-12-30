@@ -1,0 +1,19 @@
+﻿{
+    "channel": {
+        "name": "Tamil Horror Stories",
+        "primary_language": "ta",
+        "subtitle_language": "en",
+        "platform": "YouTube"
+    },
+    "video": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "target_duration_seconds": 60
+    },
+    "quality": {
+        "minimum_score": 85,
+        "require_original_story": true,
+        "require_quality_approval": true
+    }
+}
