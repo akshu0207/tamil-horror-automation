@@ -1,0 +1,90 @@
+from pathlib import Path
+
+from modules.director.asset_manager import AssetProductionManager
+from modules.director.models import CharacterBlueprint, EpisodePitch
+from modules.director.production_blueprint import AssetRequirement, ProductionBlueprint, ProductionScene, ProductionShot
+from modules.director.visual_asset_engine import VisualAssetEngine
+
+
+def sample_episode():
+    character = CharacterBlueprint(
+        name="மின்னி", role="கதை சொல்லி",
+        visual_identity="A small copper pendant, indigo shawl, and a distinctive silver braid.",
+        character_id="character-minni",
+    )
+    return EpisodePitch(
+        title="நிலவின் கீழ் வீடு", genre="mystery",
+        logline="A forgotten house answers a question.",
+        premise="An original mystery in a quiet coastal village.",
+        characters=[character], episode_id="episode-visual-test",
+    )
+
+
+def sample_blueprint(episode):
+    return ProductionBlueprint(
+        episode_id=episode.episode_id, screenplay_id="screenplay-1",
+        direction_plan_id="direction-1",
+        scenes=[ProductionScene(1, [ProductionShot(1, 4, "wide", "wide", "slow pan", [
+            "scene-001-environment", "character-character-minni-visual"
+        ])], [], [], "Dissolve")],
+        asset_requirements=[
+            AssetRequirement("scene-001-environment", "environment_visual", "A moonlit coastal village."),
+            AssetRequirement(
+                "character-character-minni-visual", "character_visual",
+                "Character portrait", character_id="character-minni",
+            ),
+            AssetRequirement("scene-001-dialogue-001", "dialogue_voice", "Voice line"),
+        ],
+    )
+
+
+def test_produces_original_svg_environment_and_character_assets(tmp_path):
+    episode = sample_episode()
+    manager = AssetProductionManager(tmp_path / "assets.sqlite3")
+    report = VisualAssetEngine(asset_manager=manager).produce(
+        episode, sample_blueprint(episode), output_directory=tmp_path / "visuals",
+    )
+    assert report.success
+    assert set(report.generated) == {
+        "scene-001-environment", "character-character-minni-visual"
+    }
+    for key in report.generated:
+        asset = manager.get(key)
+        assert asset["status"] == "available"
+        assert asset["rights"]["rights_basis"] == "original"
+        assert Path(asset["path"]).read_text(encoding="utf-8").startswith("<svg")
+
+
+def test_visual_generation_does_not_claim_voice_assets_are_ready(tmp_path):
+    episode = sample_episode()
+    manager = AssetProductionManager(tmp_path / "assets.sqlite3")
+    blueprint = sample_blueprint(episode)
+    VisualAssetEngine(asset_manager=manager).produce(
+        episode, blueprint, output_directory=tmp_path / "visuals",
+    )
+    audit = manager.audit(blueprint, base=tmp_path)
+    assert not audit["ready"]
+    assert audit["missing"] == ["scene-001-dialogue-001"]
+
+
+def test_rejects_blueprint_for_another_episode(tmp_path):
+    episode = sample_episode()
+    blueprint = sample_blueprint(episode)
+    other = EpisodePitch(
+        title="வேறு", genre="drama", logline="Different.",
+        premise="Another story.", characters=episode.characters,
+        episode_id="other-episode",
+    )
+    report = VisualAssetEngine().produce(
+        other, blueprint, output_directory=tmp_path / "visuals",
+    )
+    assert report.failed == {}
+    assert report.generated == []
+    try:
+        VisualAssetEngine().produce(
+            other, blueprint, output_directory=tmp_path / "visuals",
+        )
+    except ValueError as exc:
+        assert "different episode" in str(exc)
+    else:
+        raise AssertionError("Expected episode mismatch to fail")
