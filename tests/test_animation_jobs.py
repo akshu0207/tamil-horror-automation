@@ -1,4 +1,4 @@
-import pytest
+import sqlite3\n\nimport pytest
 
 from modules.video_engine.jobs import AnimationJobStore
 
@@ -69,7 +69,7 @@ def test_terminal_jobs_cannot_be_reopened(tmp_path):
 def test_duplicate_job_ids_are_rejected(tmp_path):
     store = make_store(tmp_path)
     store.create_job(job_id="same", episode_id="ep", provider="local")
-    with pytest.raises(Exception):
+    with pytest.raises(sqlite3.IntegrityError):
         store.create_job(job_id="same", episode_id="ep", provider="local")
 
 

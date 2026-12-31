@@ -273,6 +273,26 @@ The provider-independent animation contract lives in `modules/video_engine/provi
 - `base.py` — shared animation request, job status, and provider protocol.
 - `kling_manual.py` — adapts the existing Kling package exporter to that contract.
 - `registry.py` — explicit provider registration and selection.
+- `jobs.py` — local SQLite job history, artifact-path tracking, timestamps, episode filtering, and guarded lifecycle transitions.
+
+Animation job tracking is independent of the provider adapter. Create a draft job, move it through approval and processing states, then attach the final artifact path when it completes. Manual Kling jobs can remain in `awaiting_manual_generation` until the generated video is imported and reviewed. The store never starts a provider, makes network calls, or spends credits. Its default database is `data/animation_jobs.sqlite3`; keep that local database out of Git.
+
+Example:
+
+```python
+from modules.video_engine.jobs import AnimationJobStore
+
+jobs = AnimationJobStore()
+jobs.create_job(
+    job_id="pilot-001-shot-01",
+    episode_id="pilot-001",
+    provider="kling_manual",
+    status="awaiting_manual_generation",
+    artifact_path="output/kling/pilot-001.json",
+)
+job = jobs.get_job("pilot-001-shot-01")
+print(job.status, job.artifact_path)
+```
 - `tests/test_animation_providers.py` — validates package export, job tracking, registry selection, and invalid requests.
 
 The default registry only enables the manual Kling adapter. It exports a reviewable JSON package and reports `awaiting_manual_generation`; it does not authenticate, call a remote API, spend credits, or download videos. Paid/API providers are intentionally not enabled until pricing, credentials, and explicit spend controls are implemented and reviewed.
