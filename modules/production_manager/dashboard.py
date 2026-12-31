@@ -175,7 +175,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError("JSON body must be an object.")
-            if path == "/api/publishing-pack":\n                pack = build_publishing_pack(\n                    title=str(data.get("title", "")), synopsis=str(data.get("synopsis", "")),\n                    series_name=str(data.get("series_name", "")),\n                    content_format=str(data.get("content_format", "")),\n                    keywords=data.get("keywords", []), character_names=data.get("character_names", []),\n                    episode_number=data.get("episode_number"),\n                )\n                self._send(200, {"pack": pack.to_dict()})\n            elif path == "/api/releases":
+            if path == "/api/publishing-pack":
+                pack = build_publishing_pack(
+                    title=str(data.get("title", "")), synopsis=str(data.get("synopsis", "")),
+                    series_name=str(data.get("series_name", "")),
+                    content_format=str(data.get("content_format", "")),
+                    keywords=data.get("keywords", []), character_names=data.get("character_names", []),
+                    episode_number=data.get("episode_number"),
+                )
+                self._send(200, {"pack": pack.to_dict()})
+            elif path == "/api/releases":
                 release = ReleaseWorkflow(self.store).create_week(
                     episode_key=str(data.get("episode_key", "")),
                     title=str(data.get("title", "")),
