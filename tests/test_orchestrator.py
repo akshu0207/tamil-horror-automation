@@ -142,7 +142,7 @@ def test_animation_export_maps_blueprint_to_persistent_kling_job(tmp_path):
         animation_output_directory=str(tmp_path / "kling"),
     )
     result = orchestrator.run()
-    ready_result = replace(result, status="ready_for_production", asset_audit={**result.asset_audit, "ready": True})
+    ready_result = replace(result, status="ready_for_production", asset_audit={"ready": True})
 
     job = orchestrator.prepare_animation(ready_result, approved=True)
 
