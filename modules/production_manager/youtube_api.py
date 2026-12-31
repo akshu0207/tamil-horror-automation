@@ -130,6 +130,8 @@ def list_channel_videos(
                     published_at=details.get("videoPublishedAt", snippet.get("publishedAt", "")),
                     description=snippet.get("description", ""),
                 ))
+            if limit is not None and len(videos) >= limit:
+                break
         if limit is not None and len(videos) >= limit:
             break
         page_token = response.get("nextPageToken")
