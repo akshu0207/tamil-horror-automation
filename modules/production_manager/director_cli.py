@@ -1,0 +1,59 @@
+"""Run the Director planning pipeline and persist its artefacts locally."""
+from __future__ import annotations
+
+import argparse
+import json
+
+from modules.director.api_provider import OpenAICompatibleProvider
+from modules.director.asset_manager import AssetProductionManager
+from modules.director.core import DirectorCore, OfflineConceptProvider
+from modules.director.memory import DirectorMemory
+from modules.director.ollama_provider import OllamaCreativeProvider
+from modules.director.orchestrator import AutonomousProductionOrchestrator
+from modules.director.character_profiles import load_character_profile
+from modules.director.screenplay_engine import OfflineScreenplayProvider, ScreenplayEngine
+from modules.production_manager.recorder import ProductionRunRecorder
+from modules.production_manager.store import ProductionStore
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Create and record an AI Director planning run.")
+    parser.add_argument("--provider", choices=("offline", "ollama"), default="offline")
+    parser.add_argument("--model", default="qwen2.5:3b")
+    parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    parser.add_argument("--character", default="aathirai")
+    parser.add_argument("--memory-database", default="data/director_memory.sqlite3")
+    parser.add_argument("--database", default="data/production.db")
+    parser.add_argument("--output-directory", default="output/production")
+    args = parser.parse_args()
+
+    memory = DirectorMemory(args.memory_database)
+    provider = (
+        OllamaCreativeProvider(model=args.model, base_url=args.ollama_url)
+        if args.provider == "ollama" else OfflineConceptProvider()
+    )
+    profile = load_character_profile(args.character)
+    director = DirectorCore(memory, provider)
+    orchestrator = AutonomousProductionOrchestrator(
+        director, ScreenplayEngine(OfflineScreenplayProvider()),
+        lead_character_profile=profile,
+        animation_output_directory="output/kling",
+    )
+    run = orchestrator.run()
+    record = ProductionRunRecorder(
+        ProductionStore(args.database), args.output_directory
+    ).record(run)
+    print(f"Director status: {run.status}")
+    print(f"Episode: {run.episode.title if run.episode else 'not created'}")
+    print(f"Scenes: {len(run.direction.scenes) if run.direction else 0}")
+    print(f"Shots recorded: {len(record['shot_records'])}")
+    print(f"Production artifact: {record['artifact_path']}")
+    if run.error:
+        print(f"ERROR: {run.error}")
+    for stage in run.stages:
+        print(f"{stage.name}: {stage.status} — {stage.detail}")
+    return 0 if run.status != "failed" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
