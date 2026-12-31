@@ -107,13 +107,17 @@ def get_authenticated_channel(youtube: Any) -> dict[str, str]:
     }
 
 
-def list_channel_videos(youtube: Any, uploads_playlist_id: str) -> list[YouTubeVideo]:
+def list_channel_videos(
+    youtube: Any, uploads_playlist_id: str, *, limit: int | None = None
+) -> list[YouTubeVideo]:
+    if limit is not None and limit < 1:
+        raise ValueError("limit must be positive when supplied.")
     videos: list[YouTubeVideo] = []
     page_token = None
     while True:
         response = youtube.playlistItems().list(
             part="snippet,contentDetails", playlistId=uploads_playlist_id,
-            maxResults=50, pageToken=page_token,
+            maxResults=min(50, limit - len(videos)) if limit is not None else 50, pageToken=page_token,
         ).execute()
         for item in response.get("items", []):
             snippet = item.get("snippet", {})
@@ -126,6 +130,8 @@ def list_channel_videos(youtube: Any, uploads_playlist_id: str) -> list[YouTubeV
                     published_at=details.get("videoPublishedAt", snippet.get("publishedAt", "")),
                     description=snippet.get("description", ""),
                 ))
+        if limit is not None and len(videos) >= limit:
+            break
         page_token = response.get("nextPageToken")
         if not page_token:
             break
