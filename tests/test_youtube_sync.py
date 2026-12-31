@@ -12,7 +12,9 @@ def test_duration_parser_rejects_invalid_iso_duration():
     assert duration_seconds("") is None
 
 
-def test_video_format_classification_uses_sixty_second_boundary():
+def test_video_format_classification_uses_three_minute_candidate_boundary():
     assert classify_format("PT60S") == "short_candidate"
-    assert classify_format("PT180S") == "short_candidate"\n    assert classify_format("PT181S") == "long_candidate"
-    assert classify_format("PT2M") == "short_candidate"\n    assert classify_format("unknown") == "unknown"
+    assert classify_format("PT180S") == "short_candidate"
+    assert classify_format("PT181S") == "long_candidate"
+    assert classify_format("PT2M") == "short_candidate"
+    assert classify_format("unknown") == "unknown"
