@@ -192,7 +192,7 @@ class YouTubeSyncService:
 
         started = datetime.now(timezone.utc).isoformat()
         channel = get_authenticated_channel(self.youtube)
-        videos = list_channel_videos(self.youtube, channel["uploads_playlist_id"])[:video_limit]
+        videos = list_channel_videos(self.youtube, channel["uploads_playlist_id"], limit=video_limit)
         public_stats = get_public_video_statistics(self.youtube, [v.video_id for v in videos])
         stats_by_id = {item["video_id"]: item for item in public_stats}
         warnings: list[str] = []
