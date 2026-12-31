@@ -73,7 +73,23 @@ def test_reviewer_flags_repeated_emotional_beats_and_actions(tmp_path):
 
 def test_reviewer_flags_same_camera_direction_for_all_scenes(tmp_path):
     pitch = make_pitch(tmp_path)
-    report = OfflineNarrativeReviewer().review(pitch, make_screenplay(pitch))
+    screenplay = make_screenplay(pitch)
+    repeated_camera_scenes = [
+        ScreenplayScene(
+            number=scene.number, heading=scene.heading,
+            visual_action=scene.visual_action, emotional_beat=scene.emotional_beat,
+            camera_direction="Static wide shot", sound_cues=scene.sound_cues,
+            dialogue=scene.dialogue,
+        )
+        for scene in screenplay.scenes
+    ]
+    repeated_camera_screenplay = Screenplay(
+        episode_id=screenplay.episode_id, title=screenplay.title,
+        genre=screenplay.genre, language=screenplay.language,
+        hook=screenplay.hook, ending=screenplay.ending,
+        scenes=repeated_camera_scenes,
+    )
+    report = OfflineNarrativeReviewer().review(pitch, repeated_camera_screenplay)
     assert any(f.code == "single_camera_pattern" for f in report.findings)
 
 
