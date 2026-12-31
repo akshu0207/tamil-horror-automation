@@ -26,6 +26,7 @@ and memory are built around them.
 - Expand pitches into structured screenplays with scene action, emotional beats, camera directions, sound cues, and dialogue.
 - Keep deterministic offline providers for development and automated tests; these are scaffolds, not AI-quality creative generation.
 - Store fictional worlds, stable character identities, relationships, and explicitly approved continuity events in local SQLite; non-canonical proposals are excluded from story context.
+- Store provider-independent, versioned character bibles in `config/characters/` and load them through a validated profile contract; Aathirai (ஆதிரை), nicknamed Kichu (கிச்சு), is the first canonical recurring character. Her visual reference image, voice reference, and final animation provider remain explicitly pending.
 - Pass approved world canon into screenplay-provider requests so hosted screenplay generation can preserve established identities, relationships, world rules, and events.
 - Validate screenplay metadata, scene numbering, dialogue speakers, and registered character identity before returning a screenplay; reject invalid output.
 - Run a separate offline narrative-review pass that reports evidence-backed craft warnings and suggested improvements without silently editing screenplays or canon.
