@@ -1,4 +1,6 @@
-import sqlite3\n\nimport pytest
+import sqlite3
+
+import pytest
 
 from modules.video_engine.jobs import AnimationJobStore
 
