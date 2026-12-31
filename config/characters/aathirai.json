@@ -82,15 +82,14 @@
     "originality": "Create original stories, designs, dialogue and worlds. Do not imitate existing characters, franchises, scenes or signature visual identities."
   },
   "visual_reference": {
-    "status": "generated_reference_sheet",
-    "note": "An original AI-generated character reference sheet is available for this character. Store the approved image at asset_path in the repository and use it as visual guidance; do not reproduce the source photograph or imitate existing characters, franchises, or artists' signature styles. This sheet is a concept/continuity guide, not a guarantee that an animation provider will preserve identity.",
+    "status": "description_only",
+    "note": "The selected conversational reference image and generated concept sheet are not yet stored in the repository. Use this written identity brief until an approved original reference image is added as a repository asset.",
     "generation_prompt": "Create an original cinematic 3D anime character reference of Aathirai, affectionately called Kichu: a 22-year-old Tamil young woman with natural warm-brown skin, a soft oval face, realistic-scale expressive dark-brown eyes, natural eyebrows, long black hair in a practical braid with a few loose strands, a simple indigo cotton kurta and comfortable leggings, small silver earrings and a tiny copper pendant. Minimal makeup, subtle natural skin texture, human-like proportions, relaxed slightly awkward posture and a genuine mischievous half-smile. Grounded contemporary Tamil small-town sensibility. High-end cinematic 3D animation character design, soft natural lighting, detailed but restrained materials, believable anatomy. Entirely original character design; no resemblance to existing franchises or known characters.",
-    "negative_prompt": "oversized eyes, plastic skin, glossy doll appearance, exaggerated anime proportions, heavy makeup, ornate fantasy costume, sexualised styling, generic influencer look, primitive geometric body, copied franchise design, text, watermark",
-    "asset_path": "assets/characters/aathirai/reference-sheet.jpg"
+    "negative_prompt": "oversized eyes, plastic skin, glossy doll appearance, exaggerated anime proportions, heavy makeup, ornate fantasy costume, sexualised styling, generic influencer look, primitive geometric body, copied franchise design, text, watermark"
   },
   "production_status": {
     "character_bible": "approved_initial_direction",
-    "final_reference_image": "generated_concept_sheet_pending_repository_asset",
+    "final_reference_image": "pending",
     "voice_reference": "pending",
     "animation_provider": "not_locked",
     "location_and_backstory": "pending"
