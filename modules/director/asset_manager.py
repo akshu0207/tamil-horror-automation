@@ -148,7 +148,7 @@ class AssetProductionManager:
             ready.append(requirement.asset_key)
         return {
             "blueprint_id": blueprint.blueprint_id,
-            "ready": not missing and not rejected and not invalid,
+            "ready": not missing and not rejected and not not_approved and not invalid,
             "required_count": sum(item.required for item in blueprint.asset_requirements),
             "ready_count": len(ready),
             "missing": missing,

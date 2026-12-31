@@ -102,7 +102,7 @@ class VisualAssetEngine:
                         if profile is not None else None
                     )
                     reference_exists = bool(
-                        reference_path and (Path.cwd() / reference_path).is_file()
+                        reference_path and (Path(__file__).resolve().parents[2] / reference_path).is_file()
                     )
                     prompt_briefs.append({
                         "asset_key": requirement.asset_key,
@@ -113,12 +113,12 @@ class VisualAssetEngine:
                         "style": "cinematic 3D anime horror; natural young-adult proportions",
                         "aspect_ratio": "9:16",
                         "prompt": (
-                            "Create an original cinematic 3D anime character image. Preserve the "
-                            "same identity, facial anatomy, warm-brown skin tone, realistic-scale "
-                            "dark-brown eyes, long black braid, indigo cotton kurta, silver earrings "
-                            "and copper pendant shown in the supplied canonical reference. Natural "
-                            "human proportions, believable facial acting, subtle skin texture, "
-                            "restrained stylisation. Character details: " + character.visual_identity
+                            (
+                                profile.visual_reference.get("generation_prompt", "")
+                                if profile else
+                                "Create an original cinematic 3D anime character using natural adult "
+                                "proportions and the following character description: " + character.visual_identity
+                            )
                         ),
                         "negative_prompt": (
                             profile.visual_reference.get("negative_prompt", "")
