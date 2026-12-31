@@ -11,10 +11,48 @@ character blueprints, remembers prior work, and will eventually direct productio
 - `models.py`: typed episode pitches and reusable character blueprints.
 - `memory.py`: local SQLite persistence for episode history and character identity.
 - `core.py`: least-recently-used genre selection and provider orchestration.
-- `ollama_provider.py`: local Ollama chat adapter using structured JSON responses.
+- `continuity.py`: local fictional-world bible, canonical character identities,
+  relationships, append-only episode events, and compact continuity context.
+- `ollama_provider.py`: optional local Ollama chat adapter using structured JSON responses.
 - `cli.py`: explicit offline or local-model mode selection.
-- Tests cover the orchestration, persistence, structured model response parsing,
-  invalid schemas, and repeated-title rejection.
+- Tests cover orchestration, persistence, provider response parsing, originality,
+  screenplay structure, rights metadata, and fictional-world continuity.
+
+## Fictional-world continuity and canon
+
+`ContinuityStore` uses the same SQLite database path as `DirectorMemory`; it
+adds tables with `CREATE TABLE IF NOT EXISTS` and does not rewrite existing
+episode or character records. It has no additional Python dependencies and works
+without Ollama or a hosted model.
+
+- A `WorldProfile` stores the world's premise, tone, and explicit rules.
+- A `CanonicalCharacter` stores stable identity: appearance, personality,
+  voice identity, role, and backstory. Registration is insert-once; silently
+  replacing identity under the same character ID is rejected.
+- A `Relationship` records typed links between two characters in the same world.
+- A `ContinuityEvent` is append-only and linked to an episode ID. It may be
+  recorded as a proposal (`canonical=False`) or accepted history
+  (`canonical=True`).
+- `build_context(world_id)` produces a deterministic world-bible prompt context
+  containing established rules, identities, relationships, and canonical events.
+  Non-canonical proposals are deliberately excluded.
+
+Example:
+
+```python
+from modules.director.continuity import ContinuityStore
+
+continuity = ContinuityStore("data/director_memory.sqlite3")
+context = continuity.build_context("your-world-id")
+print(context)
+```
+
+A future episode should be proposed against this context, then its continuity
+changes should be reviewed and recorded as canonical events only after the
+episode is accepted. State changes such as injuries, locations, possessions,
+secrets, and relationship changes belong in event history rather than silently
+overwriting character identity. This milestone provides the storage and context
+foundation; it does not yet automatically infer or approve state transitions.
 
 ## Running the creative provider
 
@@ -36,7 +74,7 @@ model or downloads anything.
 1. Genre policy chooses a genre using creative history and configured constraints.
 2. Creative provider proposes an episode concept and character blueprints.
 3. Continuity and originality checks evaluate the proposal against persistent memory.
-4. A screenplay agent expands the approved pitch into scenes and dialogue.
+4. A screenplay agent expands the pitch and continuity context into scenes and dialogue.
 5. A scene director creates performance instructions, shot plans, and emotion timelines.
 6. Production adapters generate voices, character animation, sound, and the final edit.
 7. Quality gates inspect the output before a publishing adapter can upload it.
@@ -45,16 +83,18 @@ model or downloads anything.
 ## Current limitations
 
 The local Ollama adapter generates episode concepts and character blueprints only.
-It does not yet generate a complete screenplay, create persistent fictional-world
-lore, produce images/video, animate characters, synchronise lips, or publish videos.
-Model output can be inconsistent or inaccurate; schema validation and title/name
-checks are safeguards, not proof of originality or cultural quality. Human review
-remains important before publication.
+The continuity store is provider-independent but is not yet automatically wired
+into every generation request or screenplay. It stores explicit canon supplied by
+the application; it does not independently decide whether an episode is true
+within a fictional universe. It does not produce images/video, animate characters,
+synchronise lips, or publish videos. Model output can be inconsistent or inaccurate;
+schema validation and internal similarity checks are safeguards, not proof of
+originality or cultural quality. Human review remains important before publication.
 
 ## Cost and safety boundaries
 
 - Local SQLite and local model inference; no cloud database.
-- No paid API is called by this branch.
+- No paid API is called by default.
 - No silent paid calls, downloads, or automatic publishing.
 - Publishing and external generation remain separate adapters and require explicit
   configuration and safeguards.
