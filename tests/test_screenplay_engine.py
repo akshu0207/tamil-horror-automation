@@ -88,7 +88,7 @@ def test_engine_passes_approved_world_context_to_provider(tmp_path):
 
     assert "WORLD: மழை நகரம்" in provider.received_context
     assert lead.name in provider.received_context
-    assert "முக்கிய கதாபாத்திரம் பழைய நினைவைக் கண்டுபிடித்தார்。" in provider.received_context
+    assert "முக்கிய கதாபாத்திரம் பழைய நினைவைக் கண்டுபிடித்தார்." in provider.received_context
 
 
 def test_engine_requires_store_when_world_id_is_given(tmp_path):
