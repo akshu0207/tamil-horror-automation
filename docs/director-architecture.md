@@ -1,29 +1,40 @@
-# Autonomous AI Director — foundation
+# Autonomous AI Director — local creative-provider milestone
 
 ## Product direction
 
-The project is evolving from a Tamil horror-short production toolkit into a
-multi-genre autonomous storytelling and filmmaking system. The Director is the
-creative decision-maker: it selects a genre, proposes episodes, creates character
-blueprints, remembers prior work, and eventually directs the production pipeline.
+The Director is the creative decision-maker for a Tamil-first, multi-genre
+storytelling and filmmaking system. It selects a genre, proposes episodes, creates
+character blueprints, remembers prior work, and will eventually direct production.
 
-## Current implementation in this branch
+## Implemented in this branch
 
-- `modules/director/models.py`: typed episode pitches and reusable character blueprints.
-- `modules/director/memory.py`: local SQLite storage for episode history and character identity.
-- `modules/director/core.py`: genre selection, creative-provider contract, orchestration, and a
-  small offline concept provider for smoke tests.
-- `tests/test_director_core.py`: tests for genre choice, persistence, and validation.
+- `models.py`: typed episode pitches and reusable character blueprints.
+- `memory.py`: local SQLite persistence for episode history and character identity.
+- `core.py`: least-recently-used genre selection and provider orchestration.
+- `ollama_provider.py`: local Ollama chat adapter using structured JSON responses.
+- `cli.py`: explicit offline or local-model mode selection.
+- Tests cover the orchestration, persistence, structured model response parsing,
+  invalid schemas, and repeated-title rejection.
 
-The offline provider is deliberately labelled as a development fallback. It is a
-small fixed catalogue, **not** an AI model and not evidence of autonomous creative
-intelligence. The provider interface is the seam where a local or hosted language
-model can be integrated later.
+## Running the creative provider
+
+The offline provider is a deterministic smoke-test catalogue, not AI. To use
+open-ended local generation, install Ollama separately, download a model, and run:
+
+```powershell
+ollama pull qwen2.5:3b
+python -m modules.director --provider ollama
+```
+
+The adapter talks only to the configured local Ollama endpoint. It adds no Python
+package, cloud account, API key, or per-call charge. Model download size and local
+RAM/CPU usage still apply. The offline mode is the default and never starts a
+model or downloads anything.
 
 ## Planned production flow
 
-1. Director policy chooses a genre using creative history and configurable constraints.
-2. A creative provider proposes an episode concept and character blueprints.
+1. Genre policy chooses a genre using creative history and configured constraints.
+2. Creative provider proposes an episode concept and character blueprints.
 3. Continuity and originality checks evaluate the proposal against persistent memory.
 4. A screenplay agent expands the approved pitch into scenes and dialogue.
 5. A scene director creates performance instructions, shot plans, and emotion timelines.
@@ -31,21 +42,21 @@ model can be integrated later.
 7. Quality gates inspect the output before a publishing adapter can upload it.
 8. Analytics feed audience signals back into future creative planning.
 
+## Current limitations
+
+The local Ollama adapter generates episode concepts and character blueprints only.
+It does not yet generate a complete screenplay, create persistent fictional-world
+lore, produce images/video, animate characters, synchronise lips, or publish videos.
+Model output can be inconsistent or inaccurate; schema validation and title/name
+checks are safeguards, not proof of originality or cultural quality. Human review
+remains important before publication.
+
 ## Cost and safety boundaries
 
-- Local SQLite; no cloud database.
-- No new runtime dependency is required for the Director foundation.
+- Local SQLite and local model inference; no cloud database.
 - No paid API is called by this branch.
+- No silent paid calls, downloads, or automatic publishing.
 - Publishing and external generation remain separate adapters and require explicit
-  configuration. The system must not silently publish or incur costs.
+  configuration and safeguards.
 - Audience analytics should inform creative decisions, not cause imitation of
   copyrighted characters or repetitive content.
-
-## Next engineering milestones
-
-1. Add a real creative-model adapter behind `CreativeProvider`, with a clearly
-   configured offline mode and explicit cost controls.
-2. Add continuity retrieval for returning characters and fictional worlds.
-3. Add screenplay and scene-direction schemas with validation.
-4. Connect approved story artefacts to voice, visual, animation, and video engines.
-5. Add quality gates, job state, retry handling, and a manual emergency stop.
