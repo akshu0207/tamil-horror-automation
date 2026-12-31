@@ -33,6 +33,105 @@ class CairoSVGFrameRasterizer:
         )
 
 
+class PillowCharacterFrameRasterizer:
+    """Render the project's procedural character SVG frames with Pillow.
+
+    This intentionally supports the character SVG format produced by
+    ProceduralSVGProvider rather than claiming to be a general SVG renderer.
+    It avoids native Cairo dependencies on Windows.
+    """
+
+    def rasterize(self, svg_path: Path, png_path: Path, *, width: int, height: int) -> None:
+        try:
+            from PIL import Image, ImageDraw, ImageFont
+            import xml.etree.ElementTree as ET
+            import hashlib
+            import math
+            import re
+        except ImportError as exc:
+            raise RuntimeError(
+                "Character frame rendering needs Pillow. Install it with "
+                "'python -m pip install Pillow'."
+            ) from exc
+
+        root = ET.parse(svg_path).getroot()
+        title = root.findtext("{*}title") or "Original character"
+        description = root.findtext("{*}desc") or "Procedural character"
+        name = title.split(" — ", 1)[0]
+        digest = hashlib.sha256((name + description).encode("utf-8")).digest()
+        accent = (70 + digest[0] % 100, 65 + digest[1] % 90, 115 + digest[2] % 100, 255)
+        skin = (169, 120, 93, 255)
+        hair = (24, 25, 35, 255) if digest[3] % 2 else (52, 37, 31, 255)
+        transparent = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(transparent, "RGBA")
+        sx, sy = width / 640.0, height / 800.0
+
+        def p(x: float, y: float) -> tuple[int, int]:
+            return round(x * sx), round(y * sy)
+
+        def ellipse(bounds, fill, outline=None, stroke=1):
+            x1, y1 = p(bounds[0], bounds[1])
+            x2, y2 = p(bounds[2], bounds[3])
+            draw.ellipse((x1, y1, x2, y2), fill=fill, outline=outline, width=max(1, round(stroke*sx)))
+
+        def polygon(points, fill):
+            draw.polygon([p(x, y) for x, y in points], fill=fill)
+
+        # Motion phase is encoded in the deterministic frame filename.
+        match = re.search(r"_(\d{4})\.svg$", svg_path.name)
+        frame = max(0, int(match.group(1)) - 1) if match else 0
+        phase = 2.0 * math.pi * frame / 48.0
+        bob = -7.0 * math.sin(phase)
+        arm_angle = -24.0 * max(0.0, math.sin(phase))
+        is_afraid = "Q292 420 Q320 380 348 420" in svg_path.read_text(encoding="utf-8")
+        is_happy = "Q280 398 Q320 455 360 398" in svg_path.read_text(encoding="utf-8")
+        is_sad = "Q280 425 Q320 390 360 425" in svg_path.read_text(encoding="utf-8")
+
+        def shifted(y):
+            return y + bob
+
+        polygon([(105, 800), (120, shifted(535)), (245, shifted(500)),
+                 (395, shifted(500)), (520, shifted(535)), (535, 800)], accent)
+        polygon([(245, shifted(490)), (245, shifted(560)), (320, shifted(625)),
+                 (395, shifted(560)), (395, shifted(490)], (205, 195, 180, 230))
+        ellipse((190, shifted(165), 450, shifted(495)), skin)
+        polygon([(190, shifted(320)), (165, shifted(120)), (320, shifted(125)),
+                 (475, shifted(120)), (450, shifted(330)), (420, shifted(220)),
+                 (365, shifted(210)), (285, shifted(260)), (190, shifted(235))], hair)
+        polygon([(205, shifted(330)), (190, shifted(250)), (220, shifted(205)),
+                 (215, shifted(390))], hair)
+        polygon([(435, shifted(330)), (450, shifted(250)), (420, shifted(205)),
+                 (425, shifted(390))], hair)
+        ellipse((320-24, shifted(327), 320-0, shifted(343)), (30, 27, 27, 255))
+        ellipse((320+0, shifted(327), 320+24, shifted(343)), (30, 27, 27, 255))
+
+        if is_afraid:
+            ellipse((294, shifted(395), 346, shifted(445)), (81, 46, 44, 255))
+        elif is_happy:
+            draw.arc((p(280, shifted(370)), p(360, shifted(455))), 10, 170,
+                     fill=(81, 46, 44, 255), width=max(2, round(7*sx)))
+        elif is_sad:
+            draw.arc((p(280, shifted(390)), p(360, shifted(450))), 190, 350,
+                     fill=(81, 46, 44, 255), width=max(2, round(7*sx)))
+        else:
+            draw.line((p(290, shifted(410)), p(350, shifted(410))),
+                      fill=(81, 46, 44, 255), width=max(2, round(7*sx)))
+
+        # A simple swinging arm, keeping the character frame transparent.
+        shoulder = p(420, shifted(540))
+        elbow = p(475 + arm_angle, shifted(590))
+        hand = p(465 + arm_angle, shifted(650))
+        draw.line((shoulder, elbow, hand), fill=accent, width=max(8, round(48*sx)),
+                  joint="curve")
+        ellipse((shoulder[0]/sx-22, shoulder[1]/sy-22,
+                 shoulder[0]/sx+22, shoulder[1]/sy+22), accent)
+
+        font = ImageFont.load_default()
+        draw.text(p(32, 748), name, fill=(220, 220, 220, 255), font=font)
+        png_path.parent.mkdir(parents=True, exist_ok=True)
+        transparent.save(png_path, format="PNG")
+
+
 class AnimationVideoRenderer:
     """Rasterise a numbered SVG sequence and assemble it into a silent MP4 clip."""
 
@@ -42,7 +141,7 @@ class AnimationVideoRenderer:
         *,
         ffmpeg: str = "ffmpeg",
     ) -> None:
-        self.rasterizer = rasterizer or CairoSVGFrameRasterizer()
+        self.rasterizer = rasterizer or PillowCharacterFrameRasterizer()
         self.ffmpeg = ffmpeg
 
     @staticmethod
