@@ -48,7 +48,7 @@ class ProductionRun:
             "stages": [asdict(stage) for stage in self.stages],
             "status": self.status,
             "error": self.error,
-            "visual_report": self.visual_report,
+            "visual_report": asdict(self.visual_report) if self.visual_report else None,
         }
 
 
