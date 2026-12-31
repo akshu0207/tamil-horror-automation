@@ -344,6 +344,20 @@ for the optional read-only channel analytics setup. See
 production records and approval safeguards.
 
 
+### Tamil screenplay voice and captions
+
+After the Director CLI writes the episode artifact, generate a timed Tamil voice
+track and matching SRT captions from the screenplay:
+
+```powershell
+python -m modules.voice_engine.screenplay_voice --screenplay .\output\production\YOUR_EPISODE_ID.json
+```
+
+The voice engine creates one audio master, line-level voice files, an SRT and a
+voice manifest. It defaults to the Edge TTS Tamil female voice; a JSON voice map
+can assign a configured Tamil voice ID to individual character names. Review
+pronunciation, delivery and character differentiation in the final video.
+
 ### Kling manual clip handoff
 
 The Director CLI now exports a shot package with stable shot IDs as part of the
