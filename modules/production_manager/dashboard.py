@@ -67,6 +67,23 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <label><input name="verified" type="checkbox" required style="width:auto"> I checked this balance in my provider account</label>
 <button type="submit">Save verified balance</button><div class="notice" id="budgetNotice"></div>
 </form></section></div>
+<div class="cols section">
+<section class="card"><h2>Register local footage / audio</h2>
+<form id="assetForm">
+<label>Episode</label><select name="episode_id" id="assetEpisode" required><option value="">Create an episode first</option></select>
+<label>Asset key</label><input name="asset_key" placeholder="aathirai-shot-01" required>
+<label>Local file path</label><input name="source_path" placeholder="C:\\path\\to\\scene.mp4" required>
+<label>Rights status</label><select name="rights_status"><option value="unverified">Unverified</option><option value="needs_review">Needs review</option><option value="original">Original (self-declared)</option><option value="licensed">Licensed (self-declared)</option><option value="public_domain">Public domain (self-declared)</option><option value="permission_granted">Permission granted (self-declared)</option></select>
+<label>Source / license notes</label><input name="source_notes" placeholder="Creator, source URL, license reference…">
+<button type="submit">Register media file</button><div class="notice" id="assetNotice"></div>
+</form></section>
+<section class="card"><h2>Human approval queue</h2>
+<form id="approvalForm"><label>Action</label><select name="action_type"><option value="generate">Generate shot (approval record only)</option></select>
+<label>Target shot key</label><input name="target_key" placeholder="aathirai-shot-01" required>
+<label>Approval note</label><input name="note" placeholder="Reviewed prompt, budget and rights">
+<button type="submit">Request approval</button><div class="notice" id="approvalNotice"></div></form>
+<div id="approvalList" class="muted"></div>
+</section></div>
 <section class="card section"><h2>YouTube audience intelligence</h2><div id="youtubeSummary" class="muted">No channel sync yet. Run the read-only YouTube sync to populate this section.</div></section>
 <section class="card section"><h2>Recent production activity</h2><div id="events" class="muted">Loading…</div></section>
 <footer>Safety: this local dashboard cannot generate videos, spend credits, upload, schedule or publish to YouTube, or reply to comments. Those actions remain separate and require explicit approval.</footer>
@@ -150,6 +167,29 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     compilation_title=data.get("compilation_title"),
                 )
                 self._send(201, {"release": release.to_dict()})
+            elif path == "/api/assets":
+                result = MediaLibrary(self.store).register(
+                    episode_id=int(data.get("episode_id", 0)),
+                    asset_key=str(data.get("asset_key", "")),
+                    source_path=str(data.get("source_path", "")),
+                    rights_status=str(data.get("rights_status", "unverified")),
+                    source_notes=str(data.get("source_notes", "")),
+                )
+                self._send(201, result)
+            elif path == "/api/approvals":
+                approval_id = self.store.request_approval(
+                    str(data.get("action_type", "")), str(data.get("target_key", "")),
+                    str(data.get("note", "")),
+                )
+                self._send(201, {"approval_id": approval_id, "status": "pending"})
+            elif path == "/api/approval-decision":
+                if not isinstance(data.get("approved"), bool):
+                    raise ValueError("approved must be true or false.")
+                self.store.decide_approval(
+                    str(data.get("action_type", "")), str(data.get("target_key", "")),
+                    approved=data["approved"], note=str(data.get("note", "")),
+                )
+                self._send(200, {"status": "approved" if data["approved"] else "rejected"})
             else:
                 if data.get("verified") is not True:
                     raise ValueError("Confirm that you checked the live provider balance.")
