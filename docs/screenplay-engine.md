@@ -60,6 +60,32 @@ for finding in report.findings:
     print("Suggestion:", finding.suggestion)
 ```
 
+
+
+## Scene Direction Engine
+
+`scene_direction.py` and `direction_engine.py` convert a validated screenplay into a typed production-direction plan:
+
+- Each screenplay scene receives a matching direction entry.
+- Shot plans specify shot type, framing, camera movement, subject, purpose, and estimated duration.
+- Performance cues specify character blocking, gesture, facial expression, and vocal delivery.
+- Scene direction also carries lighting, atmosphere, sound-design cues, and an outgoing transition.
+- The validator checks screenplay/episode identity, scene order, shot numbering, and that every directed performer belongs to the episode pitch.
+
+The default `OfflineDirectionProvider` is deliberately deterministic and free. It creates a usable planning scaffold from the screenplay's existing descriptions; it does not invent sophisticated acting or claim to understand cinematic meaning. A future creative provider can implement `DirectionProvider` without changing the engine. This layer does not generate images, animation, lip-sync, or video. Direction plans are currently returned as structured Python objects and are not yet persisted or connected to the renderer.
+
+Example:
+
+```python
+from modules.director.direction_engine import SceneDirectionEngine
+
+plan = SceneDirectionEngine().create(episode_pitch, screenplay)
+for scene in plan.scenes:
+    print(scene.scene_number, scene.location)
+    for shot in scene.shots:
+        print(shot.number, shot.shot_type, shot.framing, shot.camera_movement)
+```
+
 ## Validation boundary
 
 The current validator is deterministic. It can detect structural errors, unknown
