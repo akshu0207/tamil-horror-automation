@@ -94,3 +94,20 @@ def test_fit_scene_durations_extends_last_scene_to_cover_audio():
 def test_fit_scene_durations_rejects_invalid_audio_duration():
     with pytest.raises(ValueError, match="Audio duration must be positive"):
         fit_scene_durations([{"duration": 1}], 0)
+
+
+
+def test_render_blocks_assets_without_rights_metadata(tmp_path, monkeypatch):
+    image = tmp_path / "scene.png"
+    audio = tmp_path / "audio.mp3"
+    image.write_bytes(b"image")
+    audio.write_bytes(b"audio")
+    manifest = tmp_path / "scenes.json"
+    manifest.write_text(
+        json.dumps({"scenes": [{"image": "scene.png", "duration": 3}]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("modules.video_engine.video_renderer.shutil.which", lambda _: "ffmpeg")
+
+    with pytest.raises(ValueError, match="rights metadata missing"):
+        render_video(manifest, audio, tmp_path / "out.mp4")
