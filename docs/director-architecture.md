@@ -352,3 +352,47 @@ These files are vector frames, not raster PNGs. A separate rasterisation adapter
 is still required before FFmpeg can assemble them into a broadly compatible MP4.
 This separation avoids silently depending on an uninstalled browser or native
 SVG renderer on the developer's machine.
+
+
+### Rasterisation and character MP4 clips
+
+`AnimationVideoRenderer` converts each static SVG frame into a PNG through a
+small adapter contract, then invokes FFmpeg to assemble the numbered PNGs into
+a silent H.264 MP4. CairoSVG is the optional default adapter and is imported
+only when rendering is requested; it is deliberately excluded from the core
+requirements so the normal test/development environment does not gain extra
+native dependencies.
+
+Install the optional dependency only when ready to render:
+
+```powershell
+python -m pip install -r requirements-animation.txt
+```
+
+Example:
+
+```python
+from modules.director.animation_engine import CharacterAnimationEngine
+from modules.video_engine.animation_video import AnimationVideoRenderer
+
+engine = CharacterAnimationEngine()
+sequence = engine.create_frames(
+    asset_key="minni-wave",
+    character_name="மின்னி",
+    visual_identity="Indigo shawl, copper pendant, silver braid.",
+    frame_count=24,
+    fps=12,
+    expression="happy",
+    motion="wave",
+)
+clip = AnimationVideoRenderer().render(sequence, "output/videos/minni-wave.mp4")
+print(clip)
+```
+
+The resulting clip is a silent character layer, not a finished episode. Audio,
+scene compositing, dialogue timing, phoneme-based lip-sync, and full-body
+skeletal animation remain separate future work. CairoSVG may require native
+Cairo libraries on some Windows setups; if installation fails, the renderer
+contract permits a different locally installed SVG rasteriser without changing
+the animation engine. Rendering checks frame existence and non-empty outputs,
+but visual review remains necessary.
