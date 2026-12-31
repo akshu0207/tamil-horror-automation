@@ -279,7 +279,10 @@ def build_upload_service(
     scopes = [YOUTUBE_UPLOAD_SCOPE]
     credentials = None
     if token_path.is_file():
-        credentials = Credentials.from_authorized_user_file(str(token_path), scopes)
+        try:
+            credentials = Credentials.from_authorized_user_file(str(token_path), scopes)
+        except (ValueError, KeyError):
+            credentials = None
         if credentials and not credentials.has_scopes(scopes):
             credentials = None
     if credentials and credentials.expired and credentials.refresh_token:
@@ -320,6 +323,10 @@ def upload_approved_video(
         raise ValueError("privacy_status must be private, unlisted or public.")
     if not isinstance(made_for_kids, bool):
         raise ValueError("made_for_kids must be explicitly reviewed as true or false.")
+    if not isinstance(tags, (list, tuple)) or any(not isinstance(tag, str) for tag in tags):
+        raise ValueError("tags must be a list of text values.")
+    if len(title.strip()) > 100 or len(description) > 5000:
+        raise ValueError("YouTube title must be at most 100 characters and description at most 5000.")
     body: dict[str, Any] = {
         "snippet": {"title": title.strip(), "description": description.strip(),
                     "tags": list(tags), "categoryId": str(category_id)},

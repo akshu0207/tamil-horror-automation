@@ -31,6 +31,8 @@ def main() -> int:
     if not isinstance(made_for_kids,bool):
         parser.error("Metadata JSON must explicitly set made_for_kids to true or false after review.")
     youtube=build_upload_service(args.client_secrets,args.token_file)
+    if store.approval_status("youtube_upload",args.content_key)!="approved":
+        parser.error("Upload blocked: approval changed while OAuth was being prepared.")
     result=upload_approved_video(
         youtube,args.video,title=str(metadata.get("title","")),
         description=str(metadata.get("description","")), made_for_kids=made_for_kids,
