@@ -213,3 +213,42 @@ print(result.to_dict())
 
 This orchestrator connects planning and readiness checks only. It does not
 generate media, synthesize voice, animate, lip-sync, render, or publish.
+
+
+## Local visual asset production — first implementation
+
+`VisualAssetEngine` consumes a validated episode pitch and production blueprint.
+It creates SVG files for the blueprint's required `environment_visual` and
+`character_visual` assets, using the dependency-free
+`ProceduralSVGProvider`. Outputs are written under
+`output/assets/visuals/` by default and can be registered directly with the
+local `AssetProductionManager`.
+
+The provider uses only locally generated vector primitives and descriptions
+supplied by the current fictional production. It does not fetch stock imagery,
+call a hosted image model, load a large local model, or intentionally reference
+existing franchises or artists. Character portraits are stylised concept-art
+placeholders and environment images are stylised 16:9 backdrops. This is the
+first affordable visual-production slice, not a finished animation system.
+
+Example:
+
+```python
+from modules.director.asset_manager import AssetProductionManager
+from modules.director.visual_asset_engine import VisualAssetEngine
+
+manager = AssetProductionManager()
+visuals = VisualAssetEngine(asset_manager=manager)
+report = visuals.produce(episode, blueprint)
+print(report.generated, report.failed)
+print(manager.audit(blueprint))
+```
+
+Only visual asset requirements are generated. Dialogue voice and sound-effect
+requirements remain missing until their own production stages create and register
+real files. The generated SVGs are marked as original procedural assets with
+provenance metadata, but metadata is a declaration rather than independent legal
+verification. Procedural generation cannot guarantee global uniqueness. The
+artwork is not yet animated, lip-synced, or automatically rendered into a final
+film. A later milestone must add richer visual generation and a motion/animation
+backend while preserving the same provenance gate.
