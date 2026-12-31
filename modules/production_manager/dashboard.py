@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 from modules.production_manager.store import ProductionStore
 from modules.production_manager.workflow import ReleaseWorkflow
 from modules.production_manager.youtube_sync import YouTubeSyncStore
+from modules.production_manager.media_library import MediaLibrary
 
 
 DASHBOARD_HTML = r"""<!doctype html>
@@ -35,7 +36,7 @@ h1{font-size:clamp(28px,5vw,42px);margin:4px 0}.sub{color:var(--muted);margin:0}
 .metric{font-size:30px;font-weight:750;margin-top:5px}.muted{color:var(--muted)}.section{margin-top:22px}
 h2{font-size:18px;margin:0 0 14px}.cols{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
 label{display:block;color:var(--muted);font-size:13px;margin:10px 0 5px}
-input,textarea{width:100%;background:#0e1420;border:1px solid var(--line);border-radius:9px;padding:11px;color:var(--text);font:inherit}
+input,textarea,select{width:100%;background:#0e1420;border:1px solid var(--line);border-radius:9px;padding:11px;color:var(--text);font:inherit}
 textarea{min-height:94px;resize:vertical}button{background:var(--accent);color:#171326;border:0;border-radius:9px;padding:11px 16px;font-weight:750;cursor:pointer;margin-top:14px}
 button:disabled{opacity:.5;cursor:wait}.notice{margin-top:12px;color:var(--good);min-height:22px}
 .event{padding:11px 0;border-bottom:1px solid var(--line)}.event:last-child{border:0}
@@ -78,12 +79,17 @@ el('metrics').innerHTML=[
 ['Approvals',c.approvals],['Generation records',c.generations],['Imported footage',c.footage_assets]
 ].map(([k,v])=>'<div class="card"><div class="muted">'+k+'</div><div class="metric">'+v+'</div></div>').join('');
 const b=d.latest_budget; if(b){el('metrics').innerHTML+='<div class="card" style="grid-column:1/-1"><div class="muted">Latest manually verified Kling balance</div><div class="metric">'+b.credits_granted+' credits</div><div class="muted">'+b.month+' · expires '+(b.credits_expire_on||'not recorded')+' · reserve '+b.reserve_percent+'%</div></div>'}
+el('assetEpisode').innerHTML=d.episodes.length?d.episodes.map(ep=>'<option value="'+ep.id+'">'+safe(ep.episode_key)+' · '+safe(ep.title)+'</option>').join(''):'<option value="">Create an episode first</option>';
+el('approvalList').innerHTML=d.approvals.length?d.approvals.map(a=>'<div class="event"><strong>'+safe(a.action_type)+' · '+safe(a.target_key)+' · '+safe(a.status)+'</strong>'+(a.status==='pending'?'<button type="button" data-approval="approve" data-kind="'+safe(a.action_type)+'" data-target="'+safe(a.target_key)+'">Approve</button> <button type="button" data-approval="reject" data-kind="'+safe(a.action_type)+'" data-target="'+safe(a.target_key)+'">Reject</button>':'')+'</div>').join(''):'<div class="empty">No approval requests yet.</div>';
 const y=d.youtube; const last=y.last_sync; el('youtubeSummary').innerHTML=last?('<strong>'+y.videos_stored+' videos · '+y.comments_stored+' comments stored</strong><div class="muted">Last sync: '+safe(last.completed_at)+' · '+safe(last.channel_title)+'</div>'):'No channel sync yet. Run the read-only YouTube sync to populate this section.';
 el('events').innerHTML=d.recent_events.length?d.recent_events.map(e=>'<div class="event"><strong>'+safe(e.event_type)+' · '+safe(e.entity_key)+'</strong><small>'+safe(e.created_at)+'</small></div>').join(''):'<div class="empty">No activity yet. Create your first release plan to get started.</div>';
 }
 function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function submitForm(form,url,notice,transform){const btn=form.querySelector('button');btn.disabled=true;el(notice).textContent='Saving…';try{const data=transform(new FormData(form));const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw new Error(result.error||'Request failed');el(notice).textContent='Saved successfully.';form.reset();await refresh()}catch(e){el(notice).textContent=e.message}finally{btn.disabled=false}}
 el('releaseForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/releases','releaseNotice',f=>({episode_key:f.get('episode_key'),title:f.get('title'),week_start:f.get('week_start'),short_titles:f.get('short_titles').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),compilation_title:f.get('compilation_title')||null}))});
+el('assetForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/assets','assetNotice',f=>({episode_id:Number(f.get('episode_id')),asset_key:f.get('asset_key'),source_path:f.get('source_path'),rights_status:f.get('rights_status'),source_notes:f.get('source_notes')}))});
+el('approvalForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/approvals','approvalNotice',f=>({action_type:f.get('action_type'),target_key:f.get('target_key'),note:f.get('note')}))});
+el('approvalList').addEventListener('click',async e=>{const button=e.target.closest('button[data-approval]');if(!button)return;button.disabled=true;try{const r=await fetch('/api/approval-decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action_type:button.dataset.kind,target_key:button.dataset.target,approved:button.dataset.approval==='approve'})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Approval update failed');await refresh()}catch(err){alert(err.message)}finally{button.disabled=false}});
 el('budgetForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/budget','budgetNotice',f=>({month:f.get('month'),credits_granted:Number(f.get('credits_granted')),credits_expire_on:f.get('credits_expire_on')||null,reserve_percent:Number(f.get('reserve_percent')),verified:f.get('verified')==='on'}))});
 refresh().catch(e=>{el('metrics').textContent=e.message});
 </script></body></html>"""
@@ -125,7 +131,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
-        if path not in {"/api/releases", "/api/budget"}:
+        if path not in {"/api/releases", "/api/budget", "/api/assets", "/api/approvals", "/api/approval-decision"}:
             self._send(404, {"error": "Not found"})
             return
         try:
