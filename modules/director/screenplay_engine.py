@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from typing import Protocol
 
+from modules.director.continuity import ContinuityStore
 from modules.director.models import EpisodePitch
 from modules.director.screenplay import DialogueLine, Screenplay, ScreenplayScene
 
 
 class ScreenplayProvider(Protocol):
-    def generate_screenplay(self, episode: EpisodePitch) -> Screenplay:
-        """Expand an episode pitch into a scene-by-scene screenplay."""
+    def generate_screenplay(
+        self, episode: EpisodePitch, *, continuity_context: str = ""
+    ) -> Screenplay:
+        """Expand a pitch using the supplied approved fictional-world canon."""
 
 
 class OfflineScreenplayProvider:
@@ -20,7 +23,11 @@ class OfflineScreenplayProvider:
     can replace it by implementing ScreenplayProvider.
     """
 
-    def generate_screenplay(self, episode: EpisodePitch) -> Screenplay:
+    def generate_screenplay(
+        self, episode: EpisodePitch, *, continuity_context: str = ""
+    ) -> Screenplay:
+        # Offline output is a structural scaffold; it accepts canon context so
+        # provider contracts remain consistent, but does not pretend to reason over it.
         lead = episode.characters[0]
         name = lead.name
         tamil = episode.language == "ta"
@@ -94,11 +101,22 @@ class OfflineScreenplayProvider:
 
 
 class ScreenplayEngine:
-    def __init__(self, provider: ScreenplayProvider) -> None:
+    def __init__(
+        self, provider: ScreenplayProvider, continuity_store: ContinuityStore | None = None
+    ) -> None:
         self.provider = provider
+        self.continuity_store = continuity_store
 
-    def create(self, episode: EpisodePitch) -> Screenplay:
-        screenplay = self.provider.generate_screenplay(episode)
+    def create(self, episode: EpisodePitch, *, world_id: str | None = None) -> Screenplay:
+        """Create a screenplay, optionally grounding generation in a known world canon."""
+        continuity_context = ""
+        if world_id is not None:
+            if self.continuity_store is None:
+                raise ValueError("A ContinuityStore is required when world_id is supplied.")
+            continuity_context = self.continuity_store.build_context(world_id)
+        screenplay = self.provider.generate_screenplay(
+            episode, continuity_context=continuity_context
+        )
         if screenplay.episode_id != episode.episode_id:
             raise ValueError("Screenplay provider returned a screenplay for a different episode.")
         if screenplay.title != episode.title or screenplay.genre != episode.genre:
