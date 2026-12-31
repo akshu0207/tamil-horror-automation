@@ -230,6 +230,8 @@ def save_generated_character_profile(
     directory: str | Path = DEFAULT_CHARACTER_DIRECTORY / "generated",
 ) -> CharacterProfile:
     """Persist an AI-created character bible without a human approval gate."""
+    if not character.character_id or Path(character.character_id).name != character.character_id or character.character_id in {".", ".."}:
+        raise ValueError("Generated character_id must be a simple file-safe identifier.")
     profile = CharacterProfile.from_blueprint(character)
     root = Path(directory)
     root.mkdir(parents=True, exist_ok=True)

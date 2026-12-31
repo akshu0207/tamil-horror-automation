@@ -121,3 +121,15 @@ def test_generated_character_visual_identity_becomes_consistency_anchors():
     spec = CharacterConsistencyEngine().build_reference_spec(profile)
     assert any("warm brown skin" in anchor for anchor in spec.immutable_anchors)
     assert any("short braid" in anchor for anchor in spec.immutable_anchors)
+
+
+def test_generated_character_profile_rejects_unsafe_identifier(tmp_path):
+    from modules.director.character_profiles import save_generated_character_profile
+    from modules.director.models import CharacterBlueprint
+
+    character = CharacterBlueprint(
+        name="Unsafe", role="supporting", visual_identity="Original design",
+        character_id="../escape",
+    )
+    with pytest.raises(ValueError, match="file-safe"):
+        save_generated_character_profile(character, tmp_path)
