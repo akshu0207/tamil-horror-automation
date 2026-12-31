@@ -141,3 +141,37 @@ def test_composite_rejects_missing_background(tmp_path, monkeypatch):
         CharacterSceneCompositor(FakeRasterizer()).render_over_background(
             make_sequence(tmp_path), tmp_path / "missing.png", tmp_path / "out.mp4"
         )
+
+
+def test_default_rasterizer_renders_procedural_character_with_pillow(tmp_path):
+    from PIL import Image
+    from modules.director.animation_engine import CharacterAnimationEngine
+    from modules.video_engine.animation_video import PillowCharacterFrameRasterizer
+
+    sequence = CharacterAnimationEngine().create_frames(
+        asset_key="minni-test",
+        character_name="மின்னி",
+        visual_identity="Indigo shawl, copper pendant, silver braid.",
+        output_directory=tmp_path / "svg",
+        frame_count=4,
+        fps=4,
+        expression="afraid",
+        motion="surprised",
+        transparent_background=True,
+    )
+    target = tmp_path / "png" / "frame.png"
+    PillowCharacterFrameRasterizer().rasterize(
+        Path(sequence.frame_paths[0]), target, width=320, height=400
+    )
+    assert target.is_file()
+    with Image.open(target) as rendered:
+        assert rendered.size == (320, 400)
+        assert rendered.mode == "RGBA"
+        assert rendered.getbbox() is not None
+
+
+def test_animation_renderer_uses_pillow_by_default():
+    from modules.video_engine.animation_video import PillowCharacterFrameRasterizer
+
+    assert isinstance(AnimationVideoRenderer().rasterizer, PillowCharacterFrameRasterizer)
+
