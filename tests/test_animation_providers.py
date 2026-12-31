@@ -1,31 +1,80 @@
 from pathlib import Path
+
 import pytest
+
 from modules.director.character_profiles import load_character_profile
+from modules.video_engine.jobs import AnimationJobStore
 from modules.video_engine.providers import AnimationProviderRegistry, AnimationRequest, KlingManualProvider
 
-def make_request(tmp_path):
+
+def make_request(tmp_path, episode_id="provider-test", filename="provider-test.json"):
     return AnimationRequest(
-        episode_id="provider-test", profile=load_character_profile("aathirai"),
-        scenes=({"shot_id": "village-walk", "description": "Aathirai walks along an original quiet Tamil village street.", "motion_direction": "Slow tracking camera; natural walking motion."},),
-        output_path=tmp_path / "kling" / "provider-test.json",
-        reference_image="assets/characters/aathirai/reference-sheet.jpg", duration_seconds=5,
+        episode_id=episode_id,
+        profile=load_character_profile("aathirai"),
+        scenes=(
+            {
+                "shot_id": "village-walk",
+                "description": "Aathirai walks along an original quiet Tamil village street.",
+                "motion_direction": "Slow tracking camera; natural walking motion.",
+            },
+        ),
+        output_path=tmp_path / "kling" / filename,
+        reference_image="assets/characters/aathirai/reference-sheet.jpg",
+        duration_seconds=5,
     )
 
-def test_manual_kling_provider_exports_package_without_spending_credits(tmp_path):
-    provider = KlingManualProvider()
+
+def test_manual_kling_provider_exports_and_persists_job_without_spending_credits(tmp_path):
+    database = tmp_path / "jobs.sqlite3"
+    store = AnimationJobStore(database)
+    provider = KlingManualProvider(job_store=store)
     job = provider.submit(make_request(tmp_path))
+
     assert job.provider == "kling_manual"
     assert job.status == "awaiting_manual_generation"
     assert job.artifact_path == tmp_path / "kling" / "provider-test.json"
     assert job.artifact_path.is_file()
     assert job.metadata == {"shot_count": 1, "credits_spent": 0}
+
+    persisted = AnimationJobStore(database).get_job(job.job_id)
+    assert persisted.episode_id == "provider-test"
+    assert persisted.status == job.status
+    assert persisted.artifact_path == str(job.artifact_path)
     assert provider.get_status(job.job_id) == job
 
+
+def test_manual_kling_jobs_survive_provider_recreation(tmp_path):
+    database = tmp_path / "jobs.sqlite3"
+    first_provider = KlingManualProvider(job_store=AnimationJobStore(database))
+    created = first_provider.submit(make_request(tmp_path))
+
+    restarted_provider = KlingManualProvider(job_store=AnimationJobStore(database))
+    assert restarted_provider.get_status(created.job_id) == created
+
+
+def test_multiple_manual_exports_for_same_episode_get_unique_persistent_jobs(tmp_path):
+    store = AnimationJobStore(tmp_path / "jobs.sqlite3")
+    provider = KlingManualProvider(job_store=store)
+    first = provider.submit(make_request(tmp_path, filename="first.json"))
+    second = provider.submit(make_request(tmp_path, filename="second.json"))
+
+    assert first.job_id != second.job_id
+    records = store.list_jobs(episode_id="provider-test")
+    assert {record.job_id for record in records} == {first.job_id, second.job_id}
+
+
 def test_manual_kling_download_is_explicitly_unsupported(tmp_path):
-    provider = KlingManualProvider()
+    provider = KlingManualProvider(job_store=AnimationJobStore(tmp_path / "jobs.sqlite3"))
     job = provider.submit(make_request(tmp_path))
     with pytest.raises(NotImplementedError, match="cannot download videos"):
         provider.download(job.job_id, tmp_path / "clip.mp4")
+
+
+def test_manual_kling_provider_rejects_unknown_job(tmp_path):
+    provider = KlingManualProvider(job_store=AnimationJobStore(tmp_path / "jobs.sqlite3"))
+    with pytest.raises(KeyError, match="Unknown animation job"):
+        provider.get_status("missing-job")
+
 
 def test_registry_selects_manual_provider_and_rejects_unknown():
     registry = AnimationProviderRegistry.with_free_first_defaults()
@@ -33,19 +82,29 @@ def test_registry_selects_manual_provider_and_rejects_unknown():
     with pytest.raises(KeyError, match="not registered"):
         registry.get("kling_api")
 
+
 def test_registry_rejects_duplicate_provider_ids():
     registry = AnimationProviderRegistry()
-    registry.register(KlingManualProvider())
+    registry.register(KlingManualProvider(job_store=AnimationJobStore(":memory:")))
     with pytest.raises(ValueError, match="already registered"):
-        registry.register(KlingManualProvider())
+        registry.register(KlingManualProvider(job_store=AnimationJobStore(":memory:")))
 
-@pytest.mark.parametrize("overrides", [
-    {"episode_id": ""}, {"scenes": ()}, {"duration_seconds": 8}, {"output_path": Path("")},
-])
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"episode_id": ""},
+        {"scenes": ()},
+        {"duration_seconds": 8},
+        {"output_path": Path("")},
+    ],
+)
 def test_animation_request_rejects_invalid_inputs(tmp_path, overrides):
     values = {
-        "episode_id": "valid", "profile": load_character_profile("aathirai"),
-        "scenes": ({"description": "A scene"},), "output_path": tmp_path / "package.json",
+        "episode_id": "valid",
+        "profile": load_character_profile("aathirai"),
+        "scenes": ({"description": "A scene"},),
+        "output_path": tmp_path / "package.json",
         "duration_seconds": 5,
     }
     values.update(overrides)
