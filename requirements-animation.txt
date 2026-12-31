@@ -1,0 +1,4 @@
+# Optional only: required for SVG animation frame rasterisation to PNG.
+# Install separately when you want to render character animation clips:
+# python -m pip install -r requirements-animation.txt
+CairoSVG>=2.7,<3.0
