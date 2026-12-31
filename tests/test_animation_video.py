@@ -88,3 +88,56 @@ def test_build_command_rejects_invalid_fps(tmp_path):
             fps=0,
             output_path=tmp_path / "clip.mp4",
         )
+
+
+def test_transparent_frames_can_be_composited_over_environment(tmp_path, monkeypatch):
+    from modules.video_engine.animation_video import CharacterSceneCompositor
+
+    rasterizer = FakeRasterizer()
+    commands = []
+
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        Path(command[-1]).write_bytes(b"composited-mp4")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    background = tmp_path / "environment.png"
+    background.write_bytes(b"background")
+    monkeypatch.setattr("modules.video_engine.animation_video.shutil.which", lambda _: "ffmpeg")
+    monkeypatch.setattr("modules.video_engine.animation_video.subprocess.run", fake_run)
+    result = CharacterSceneCompositor(rasterizer).render_over_background(
+        make_sequence(tmp_path),
+        background,
+        tmp_path / "scene.mp4",
+        x=250,
+        y=700,
+    )
+    assert result.read_bytes() == b"composited-mp4"
+    command = commands[0]
+    graph = command[command.index("-filter_complex") + 1]
+    assert "overlay=x=250:y=700:shortest=1" in graph
+    assert "-an" in command
+    assert len(rasterizer.calls) == 3
+
+
+def test_composite_command_rejects_invalid_dimensions(tmp_path):
+    from modules.video_engine.animation_video import CharacterSceneCompositor
+
+    with pytest.raises(ValueError, match="dimensions must be positive"):
+        CharacterSceneCompositor.build_composite_command(
+            background_path=tmp_path / "bg.png",
+            frame_pattern=tmp_path / "frame_%04d.png",
+            fps=12,
+            output_path=tmp_path / "out.mp4",
+            character_width=0,
+        )
+
+
+def test_composite_rejects_missing_background(tmp_path, monkeypatch):
+    from modules.video_engine.animation_video import CharacterSceneCompositor
+
+    monkeypatch.setattr("modules.video_engine.animation_video.shutil.which", lambda _: "ffmpeg")
+    with pytest.raises(FileNotFoundError, match="Background image not found"):
+        CharacterSceneCompositor(FakeRasterizer()).render_over_background(
+            make_sequence(tmp_path), tmp_path / "missing.png", tmp_path / "out.mp4"
+        )
