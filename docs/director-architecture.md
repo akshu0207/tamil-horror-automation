@@ -396,3 +396,46 @@ Cairo libraries on some Windows setups; if installation fails, the renderer
 contract permits a different locally installed SVG rasteriser without changing
 the animation engine. Rendering checks frame existence and non-empty outputs,
 but visual review remains necessary.
+
+
+### Character compositing over environments
+
+Character frame export accepts `transparent_background=True`, allowing the
+procedural character to be rasterised with an alpha channel rather than a
+painted backdrop. `CharacterSceneCompositor.render_over_background()` then
+uses FFmpeg's overlay filter to place that frame sequence over a supplied
+environment image. The scene canvas and character size/position are configurable;
+the output is a silent MP4 whose duration follows the character sequence.
+
+Example:
+
+```python
+from modules.director.animation_engine import CharacterAnimationEngine
+from modules.video_engine.animation_video import CharacterSceneCompositor
+
+sequence = CharacterAnimationEngine().create_frames(
+    asset_key="minni-in-the-garden",
+    character_name="மின்னி",
+    visual_identity="Indigo shawl, copper pendant, silver braid.",
+    frame_count=48,
+    fps=12,
+    expression="afraid",
+    motion="surprised",
+    transparent_background=True,
+)
+scene_clip = CharacterSceneCompositor().render_over_background(
+    sequence,
+    "output/assets/garden_environment.png",
+    "output/videos/minni_garden_scene.mp4",
+    x=300,
+    y=900,
+)
+print(scene_clip)
+```
+
+This is a first compositing primitive: one procedural character over one still
+background. It does not yet infer blocking from screenplay text, animate the
+camera/background, coordinate multiple characters, or synchronise dialogue and
+lip movement. The transparent frame option must be enabled when exporting the
+sequence; otherwise its character backdrop will cover the environment. Inspect
+the rendered scene and alpha edges before publication.
