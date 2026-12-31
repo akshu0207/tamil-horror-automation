@@ -165,3 +165,51 @@ matches a world's canonical appearance. Rights metadata is a declaration and
 must be checked against actual licence/creation evidence by a responsible person.
 The manager does not generate visuals, synthesize voices, animate characters,
 perform lip-sync, or publish videos.
+
+
+## Autonomous production orchestration
+
+`AutonomousProductionOrchestrator` coordinates the existing modules in order:
+
+1. Generate and persist an episode concept.
+2. Generate and validate its screenplay.
+3. Run narrative review; stop if blocker findings are returned.
+4. Generate and validate the scene-direction plan.
+5. Build the production blueprint.
+6. Audit required assets when an `AssetProductionManager` is configured.
+
+The result contains each available artefact, an ordered stage report, any failure
+message, and one of these terminal statuses:
+
+- `failed` — a stage raised an error; later stages do not run.
+- `blocked_by_narrative_review` — the review reported a blocker.
+- `awaiting_asset_audit` — no asset manager was configured.
+- `awaiting_assets` — required assets are still missing, rejected, or invalid.
+- `ready_for_production` — all blueprint-required assets passed the local audit.
+
+Warnings from the current heuristic narrative reviewer do not block the run.
+A ready status means only that the local asset audit passed; it is not proof of
+copyright clearance, creative quality, animation readiness, or publishability.
+
+Example:
+
+```python
+from modules.director.asset_manager import AssetProductionManager
+from modules.director.core import DirectorCore, OfflineConceptProvider
+from modules.director.memory import DirectorMemory
+from modules.director.orchestrator import AutonomousProductionOrchestrator
+from modules.director.screenplay_engine import OfflineScreenplayProvider, ScreenplayEngine
+
+director = DirectorCore(DirectorMemory(), OfflineConceptProvider())
+orchestrator = AutonomousProductionOrchestrator(
+    director,
+    ScreenplayEngine(OfflineScreenplayProvider()),
+    asset_manager=AssetProductionManager(),
+)
+result = orchestrator.run()
+print(result.status)
+print(result.to_dict())
+```
+
+This orchestrator connects planning and readiness checks only. It does not
+generate media, synthesize voice, animate, lip-sync, render, or publish.
