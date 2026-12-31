@@ -93,7 +93,7 @@ class PillowCharacterFrameRasterizer:
         polygon([(105, 800), (120, shifted(535)), (245, shifted(500)),
                  (395, shifted(500)), (520, shifted(535)), (535, 800)], accent)
         polygon([(245, shifted(490)), (245, shifted(560)), (320, shifted(625)),
-                 (395, shifted(560)), (395, shifted(490)], (205, 195, 180, 230))
+                 (395, shifted(560)), (395, shifted(490))], (205, 195, 180, 230))
         ellipse((190, shifted(165), 450, shifted(495)), skin)
         polygon([(190, shifted(320)), (165, shifted(120)), (320, shifted(125)),
                  (475, shifted(120)), (450, shifted(330)), (420, shifted(220)),
