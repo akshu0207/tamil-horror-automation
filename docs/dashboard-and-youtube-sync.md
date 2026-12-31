@@ -20,6 +20,24 @@ the authority for generation capacity. No footage is generated or published.
 
 Stop the dashboard with Ctrl+C.
 
+
+## Run the Director planning pipeline
+
+```powershell
+python -m modules.production_manager.director_cli --provider offline --character aathirai
+```
+
+The command runs concept, screenplay, narrative review, direction and production
+blueprint stages, then records the episode and shot plan in the same local
+Production Manager database. It writes a JSON run artefact under
+`output/production/`.
+
+The default offline concept and screenplay providers are deterministic
+development scaffolds, not a finished AI writer or a release-ready Tamil
+screenplay. The run remains blocked from animation export until the asset audit
+is ready and the creator explicitly approves export. Shot credit estimates are
+left pending rather than guessed.
+
 ## YouTube read-only sync
 
 The API adapter and sync service support channel video inventory, public
