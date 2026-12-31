@@ -77,3 +77,14 @@ def test_blueprint_serializes_without_losing_nested_data(tmp_path):
     data = ProductionBlueprintEngine().create(episode, screenplay, direction).to_dict()
     assert data["scenes"][0]["shots"][0]["visual_asset_keys"]
     assert data["asset_requirements"][0]["rights_status"] == "pending"
+
+
+
+def test_blueprint_declares_voice_and_sound_assets(tmp_path):
+    episode, screenplay, direction = make_artifacts(tmp_path)
+    blueprint = ProductionBlueprintEngine().create(episode, screenplay, direction)
+    kinds = {asset.asset_type for asset in blueprint.asset_requirements}
+    if any(scene.dialogue for scene in screenplay.scenes):
+        assert "dialogue_voice" in kinds
+    if any(scene.sound_design for scene in direction.scenes):
+        assert "sound_effect" in kinds
