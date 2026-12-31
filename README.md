@@ -349,3 +349,8 @@ production records and approval safeguards.
 Create a local work package from a recorded production blueprint using `build_media_plan(blueprint.to_dict(), asset_paths, voice_by_character={...})`. It maps planned shots to visual assets, dialogue lines to separate voice-generation tasks, and sound cues to original/cleared asset tasks. Missing visual mappings block render readiness. The plan does not generate voice automatically or assert that a file path is rights-cleared.
 
 Use `write_srt(cues, path)` with explicitly reviewed start/end timings to create Tamil-compatible UTF-8 SRT captions. It rejects invalid, overlapping, or unordered cues rather than guessing timing. After rendering with the existing FFmpeg renderer, `inspect_render(path)` uses ffprobe to check portrait dimensions, audio/video streams and duration. Technical QC is not creative or rights approval.
+
+
+### Serialised weekly release manager
+
+`modules/production_manager/release_manager.py` builds a six-piece editorial release package from the saved weekly calendar: five weekday Shorts with ordered story beats, then a weekend compilation assembled from the same source-footage group. It requires an explicit weekend cliffhanger and next-week teaser, validates the shared footage group and release ordering, and can link consecutive weekly packages for continuity review. The package is a local JSON plan only; it does not edit media, upload, schedule or publish. Human review remains required to confirm that the next week's opening pays off the prior cliffhanger.
