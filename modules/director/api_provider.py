@@ -128,7 +128,9 @@ class OpenAICompatibleProvider:
             raise RuntimeError("Creative API reused a character name from memory.")
         return pitch
 
-    def generate_screenplay(self, episode: EpisodePitch) -> Screenplay:
+    def generate_screenplay(
+        self, episode: EpisodePitch, *, continuity_context: str = ""
+    ) -> Screenplay:
         character_context = [
             {"name": c.name, "role": c.role, "personality": c.personality,
              "visual_identity": c.visual_identity, "voice_notes": c.voice_notes,
@@ -138,7 +140,11 @@ class OpenAICompatibleProvider:
         system = (
             "You are a professional screenwriter and film director. Expand the supplied "
             "episode into a complete, shootable short screenplay. Preserve character "
-            "identity and motivation. Write dialogue in natural spoken Tamil. Return "
+            "identity and motivation. Write dialogue in natural spoken Tamil. When "
+            "approved fictional-world canon is supplied, treat it as binding truth: "
+            "preserve character identities, relationships, world rules and canonical "
+            "events; do not contradict or silently rewrite them. Use only canon facts "
+            "relevant to this episode. Return "
             "JSON only: hook, scenes, ending. Each scene must contain heading, "
             "visual_action, emotional_beat, camera_direction, sound_cues (array), "
             "dialogue (array of objects with character, text, delivery). Include "
@@ -152,6 +158,7 @@ class OpenAICompatibleProvider:
             "title": episode.title, "genre": episode.genre, "language": episode.language,
             "logline": episode.logline, "premise": episode.premise,
             "characters": character_context,
+            "approved_world_continuity_context": continuity_context,
         }, ensure_ascii=False)
         data = self._complete(system, user)
         try:
