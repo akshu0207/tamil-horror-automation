@@ -14,6 +14,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from modules.director.rights_gate import validate_production_assets
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -193,6 +195,14 @@ def render_video(
         if not image_path.is_file():
             raise FileNotFoundError(f"Scene {number} image not found: {image_path}")
         scenes.append({"resolved_image": image_path, "duration": duration})
+
+    required_assets = [scene["resolved_image"] for scene in scenes]
+    required_assets.append(audio)
+    validate_production_assets(
+        manifest.get("assets"),
+        required_assets,
+        base=manifest_file.parent,
+    )
 
     output = resolve_path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
