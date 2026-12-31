@@ -50,9 +50,15 @@ def test_produces_original_svg_environment_and_character_assets(tmp_path):
     }
     for key in report.generated:
         asset = manager.get(key)
-        assert asset["status"] == "available"
+        assert asset["status"] == "placeholder"
         assert asset["rights"]["rights_basis"] == "original"
         assert Path(asset["path"]).read_text(encoding="utf-8").startswith("<svg")
+    brief = __import__("json").loads((tmp_path / "visuals" / "visual-production-brief.json").read_text(encoding="utf-8"))
+    character_brief = next(item for item in brief["assets"] if item["asset_type"] == "character_visual")
+    assert character_brief["status"] == "prompt_ready"
+    assert character_brief["reference_images"] == ["assets/characters/aathirai/reference-sheet.jpg"]
+    assert character_brief["aspect_ratio"] == "9:16"
+    assert not brief["provider_calls_made"]
 
 
 def test_visual_generation_does_not_claim_voice_assets_are_ready(tmp_path):
@@ -65,6 +71,7 @@ def test_visual_generation_does_not_claim_voice_assets_are_ready(tmp_path):
     audit = manager.audit(blueprint, base=tmp_path)
     assert not audit["ready"]
     assert audit["missing"] == ["scene-001-dialogue-001"]
+    assert audit["not_approved"] == ["scene-001-environment", "character-character-minni-visual"]
 
 
 def test_rejects_blueprint_for_another_episode(tmp_path):

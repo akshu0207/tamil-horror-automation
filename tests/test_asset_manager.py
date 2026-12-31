@@ -108,3 +108,28 @@ def test_audit_rejects_registered_asset_with_wrong_type(tmp_path):
     report = manager.audit(blueprint("scene-1"), base=tmp_path)
     assert not report["ready"]
     assert report["invalid_rights"] == ["scene-1"]
+
+
+
+def test_placeholder_assets_do_not_pass_production_audit(tmp_path):
+    file = tmp_path / "scene.svg"
+    file.write_text("<svg/>", encoding="utf-8")
+    manager = AssetProductionManager(tmp_path / "assets.sqlite3")
+    manager.register("scene-1", "environment_visual", file, rights(file), status="placeholder")
+    report = manager.audit(blueprint("scene-1"), base=tmp_path)
+    assert not report["ready"]
+    assert report["not_approved"] == ["scene-1"]
+    assert manager.find_reusable("environment_visual") == []
+
+
+def test_placeholder_requires_review_before_approval(tmp_path):
+    file = tmp_path / "scene.svg"
+    file.write_text("<svg/>", encoding="utf-8")
+    manager = AssetProductionManager(tmp_path / "assets.sqlite3")
+    manager.register("scene-1", "environment_visual", file, rights(file), status="placeholder")
+    with pytest.raises(KeyError):
+        manager.approve("scene-1", reviewer="director")
+    manager.submit_for_review("scene-1", "Visual quality and rights checked.")
+    manager.approve("scene-1", reviewer="human reviewer", notes="Approved final art.")
+    assert manager.get("scene-1")["status"] == "available"
+    assert manager.audit(blueprint("scene-1"), base=tmp_path)["ready"]

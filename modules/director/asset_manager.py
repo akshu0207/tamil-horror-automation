@@ -37,11 +37,13 @@ class AssetProductionManager:
 
     def register(
         self, asset_key: str, asset_type: str, path: str | Path,
-        rights_record: dict[str, Any], *, notes: str = "",
+        rights_record: dict[str, Any], *, notes: str = "", status: str = "available",
     ) -> None:
         """Register an asset only after its declared rights metadata is structurally valid."""
         if not asset_key.strip() or not asset_type.strip():
             raise ValueError("Asset key and type are required.")
+        if status not in {"available", "placeholder", "pending_review", "rejected"}:
+            raise ValueError("Unsupported asset review status.")
         normalized = validate_asset_record(rights_record)
         if Path(normalized["path"]) != Path(path):
             raise ValueError("Rights record path must match the registered asset path.")
@@ -50,11 +52,33 @@ class AssetProductionManager:
         with self._connect() as connection:
             connection.execute("""
                 INSERT INTO assets (asset_key, asset_type, path, rights_json, status, notes)
-                VALUES (?, ?, ?, ?, 'available', ?)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(asset_key) DO UPDATE SET
                     asset_type=excluded.asset_type, path=excluded.path,
-                    rights_json=excluded.rights_json, status='available', notes=excluded.notes
-            """, (asset_key, asset_type, str(path), json.dumps(normalized), notes))
+                    rights_json=excluded.rights_json, status=excluded.status, notes=excluded.notes
+            """, (asset_key, asset_type, str(path), json.dumps(normalized), status, notes))
+
+    def submit_for_review(self, asset_key: str, notes: str = "") -> None:
+        """Move a generated placeholder/artwork into the explicit human-review queue."""
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE assets SET status='pending_review', notes=? WHERE asset_key=? AND status IN ('placeholder','pending_review')",
+                (notes.strip() or "Awaiting human visual and rights review.", asset_key),
+            )
+            if cursor.rowcount == 0:
+                raise KeyError(f"Unknown or ineligible asset key: {asset_key}")
+
+    def approve(self, asset_key: str, *, reviewer: str, notes: str = "") -> None:
+        """Approve a reviewed asset for production use; reviewer identity is required."""
+        if not reviewer.strip():
+            raise ValueError("A reviewer identity is required for asset approval.")
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE assets SET status='available', notes=? WHERE asset_key=? AND status='pending_review'",
+                (f"Approved by {reviewer.strip()}. {notes.strip()}".strip(), asset_key),
+            )
+            if cursor.rowcount == 0:
+                raise KeyError(f"Asset must exist and be pending review: {asset_key}")
 
     def reject(self, asset_key: str, reason: str) -> None:
         if not reason.strip():
@@ -94,6 +118,7 @@ class AssetProductionManager:
         rejected: list[str] = []
         invalid: list[str] = []
         ready: list[str] = []
+        not_approved: list[str] = []
         for requirement in blueprint.asset_requirements:
             if not requirement.required:
                 continue
@@ -103,6 +128,9 @@ class AssetProductionManager:
                 continue
             if item["status"] == "rejected":
                 rejected.append(requirement.asset_key)
+                continue
+            if item["status"] != "available":
+                not_approved.append(requirement.asset_key)
                 continue
             if item["asset_type"] != requirement.asset_type:
                 invalid.append(requirement.asset_key)
@@ -125,10 +153,12 @@ class AssetProductionManager:
             "ready_count": len(ready),
             "missing": missing,
             "rejected": rejected,
+            "not_approved": not_approved,
             "invalid_rights": invalid,
             "ready_asset_keys": ready,
             "limitations": [
                 "Rights checks validate declared metadata, not actual ownership or licence terms.",
+                "Generated placeholders and pending-review artwork never count as production-ready.",
                 "Reusable assets still require human/context review for character, world, and scene consistency.",
             ],
         }
