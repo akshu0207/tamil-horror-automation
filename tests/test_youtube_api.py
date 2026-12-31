@@ -132,3 +132,13 @@ def test_public_video_statistics_handles_empty_ids():
     from modules.production_manager.youtube_api import get_public_video_statistics
 
     assert get_public_video_statistics(object(), []) == []
+
+
+def test_list_channel_videos_respects_requested_limit():
+    api = FakeYouTube(playlist={"items": [
+        {"snippet": {"title": "One"}, "contentDetails": {"videoId": "one"}},
+        {"snippet": {"title": "Two"}, "contentDetails": {"videoId": "two"}},
+    ]})
+    videos = list_channel_videos(api, "uploads", limit=1)
+    assert [video.video_id for video in videos] == ["one"]
+    assert api.playlist_resource.calls[0]["maxResults"] == 1
