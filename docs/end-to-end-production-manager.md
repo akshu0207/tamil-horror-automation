@@ -21,6 +21,19 @@ Kling's official VIDEO 3.0 and VIDEO 3.0 Omni guides publish model-specific per-
 
 The initial `modules/production_manager/kling_budget.py` planner takes verified balance, expiry, per-generation cost, unique weekly shot count, retries, and reserve as inputs. It returns a conservative month plan and only funds complete release weeks. Values must come from the user's account, not a generic web estimate.
 
+
+### Illustrative 30-day free-credit schedule (not a promised allowance)
+
+Kling's non-subscriber monthly credit amount is not published. A recent third-party account observation reported 66 credits, but this is not guaranteed and must never be hardcoded. If the signed-in account currently shows 66 credits and the chosen generation panel matches the official VIDEO 3.0 rate of 6 credits/second for 720p without native audio, then a 5-second silent shot costs 30 credits. With a 15% reserve (9 credits), the conservative budget funds **one** such shot, not a weekly batch of Shorts. Two such shots cost 60 credits and would breach that reserve.
+
+For that low-credit scenario, use this month as a quality pilot:
+- Days 1–7: finish the full story, dialogue, shot plan, character/location references, still frames and rights checks. Spend zero Kling credits.
+- Days 8–14: approve one high-value 5-second shot (for example, Aathirai's first unmistakable supernatural encounter); generate it once after checking the live cost.
+- Days 15–21: edit the shot with original stills, restrained 2D camera moves, Tamil narration, ambience and sound design. Do not regenerate unless the result is unusable and the user explicitly approves spending the reserve.
+- Days 22–30: assemble and quality-check a pilot. Publish only if the finished result meets the channel's quality and commercial-rights requirements. Otherwise keep it private and use the month to improve the pipeline.
+
+This is a production-development month, not a promise of five Shorts plus a weekend film. A recurring 5-Shorts-plus-weekend release cadence requires substantially more verified footage capacity or a different repeatable animation method. The planner should recalculate whenever the account balance, expiry, model, resolution, duration, audio, reference mode or displayed cost changes.
+
 ## Production workflow
 
 1. Story room: original concept, series arc, Tamil screenplay, character canon and continuity.
