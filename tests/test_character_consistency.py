@@ -17,7 +17,7 @@ def test_reference_spec_contains_stable_visual_anchors():
     assert any("Warm brown" in anchor for anchor in spec.immutable_anchors)
     assert any("braid" in anchor for anchor in spec.immutable_anchors)
     assert "indigo cotton kurta" in spec.canonical_outfit
-    assert spec.reference_image_status == "description_only"
+    assert spec.reference_image_status == "generated_reference_sheet"
 
 
 def test_shot_prompt_preserves_identity_and_scene_action():
