@@ -143,7 +143,7 @@ class AutomationScheduler:
                     db.execute("UPDATE job_runs SET status='succeeded',finished_at=?,result_json=? WHERE id=?",
                         (finished,result_json,run_id))
                     if row["interval_seconds"]:
-                        next_run = _stamp(_now() + timedelta(seconds=row["interval_seconds"]))
+                        next_run = _stamp(moment + timedelta(seconds=row["interval_seconds"]))
                         db.execute("""UPDATE jobs SET status='scheduled',run_at=?,attempts=0,lease_token=NULL,
                             lease_until=NULL,last_error='',updated_at=? WHERE id=? AND lease_token=?""",
                             (next_run,finished,row["id"],token))
@@ -158,7 +158,7 @@ class AutomationScheduler:
                 finished, message = _stamp(_now()), f"{type(exc).__name__}: {exc}"
                 retry = attempt < row["max_attempts"]
                 delay = min(3600, 30 * (2 ** (attempt - 1)))
-                next_run = _stamp(_now() + timedelta(seconds=delay))
+                next_run = _stamp(moment + timedelta(seconds=delay))
                 status = "scheduled" if retry else "failed"
                 with self._connect() as db:
                     db.execute("UPDATE job_runs SET status='failed',finished_at=?,error=? WHERE id=?",
