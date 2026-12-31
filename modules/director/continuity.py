@@ -209,7 +209,7 @@ class ContinuityStore:
                     "SELECT world_id FROM canon_characters WHERE character_id=?", (character_id,)
                 ).fetchone()
                 if row is None or row["world_id"] != relationship.world_id:
-                    raise ValueError("Both relationship characters must belong to the specified world.")
+                    raise ValueError("Both relationship characters must belong to the same world.")
             db.execute(
                 """INSERT INTO relationships VALUES (?, ?, ?, ?, ?, ?)
                    ON CONFLICT(relationship_id) DO UPDATE SET
