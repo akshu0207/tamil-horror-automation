@@ -28,6 +28,7 @@ def test_profile_loader_rejects_filename_id_mismatch(tmp_path):
         "romanized_name": "Aathirai",
         "nickname": "கிச்சு",
         "nickname_romanized": "Kichu",
+        "nickname_origin": "Family nickname",
         "age": 22,
         "language": {},
         "personality": {},
