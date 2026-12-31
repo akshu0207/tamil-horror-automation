@@ -112,7 +112,7 @@ def build_creative_studio_brief(
         "human_review_required": True,
         "limitations": [
             "This is an editorial planning brief, not a semantic screenplay rewrite.",
-            "Tamil script detection does not assess grammar, dialect, naturalness or pronunciation.",
+            "Tamil script detection is only a character-range check; it does not validate grammar, dialect, naturalness or pronunciation.",
             "Scene roles are suggested review lenses, not proof that the plot structure works.",
             "Character profile data is a continuity reference; it does not automatically update canon.",
         ],

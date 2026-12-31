@@ -25,7 +25,7 @@ class PublishingPack:
 def _hashtag(value: str) -> str:
     normalized = "".join(
         char for char in value.strip().replace(" ", "")
-        if unicodedata.category(char)[0] in {"L", "N"}
+        if unicodedata.category(char)[0] in {"L", "N", "M"}
     )
     return f"#{normalized}" if normalized else ""
 
@@ -74,9 +74,14 @@ def build_publishing_pack(
 
     suffix = " | Tamil Horror Short" if content_format == "short" else " | Tamil Horror Story"
     numbered = f" EP {episode_number}" if episode_number is not None else ""
-    composed_title = f"{title.strip()}{numbered}{suffix}"
-    if len(composed_title) > 100:
-        composed_title = composed_title[:97].rstrip() + "..."
+    title_core = title.strip()
+    max_core_length = 100 - len(numbered) - len(suffix)
+    if len(title_core) > max_core_length:
+        if max_core_length >= 4:
+            title_core = title_core[:max_core_length - 3].rstrip() + "..."
+        else:
+            title_core = title_core[:max_core_length]
+    composed_title = f"{title_core}{numbered}{suffix}"
 
     unique_keywords = list(dict.fromkeys(
         str(item).strip() for item in keywords if str(item).strip()
