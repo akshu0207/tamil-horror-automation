@@ -97,3 +97,38 @@ def test_get_video_analytics_returns_source_and_date_window():
     assert result["source"] == "YouTube Analytics API"
     assert api.resource.kwargs["filters"] == "video==abc123"
     assert "averageViewPercentage" in api.resource.kwargs["metrics"]
+
+
+def test_public_video_statistics_returns_fresh_public_counters():
+    class Videos:
+        def list(self, **kwargs):
+            self.kwargs = kwargs
+            return SimpleNamespace(execute=lambda: {"items": [{
+                "id": "abc123",
+                "snippet": {"title": "Episode 1", "publishedAt": "2026-12-01T00:00:00Z"},
+                "statistics": {"viewCount": "321", "likeCount": "20", "commentCount": "4"},
+                "contentDetails": {"duration": "PT45S"},
+                "status": {"privacyStatus": "public"},
+            }]})
+
+    class Api:
+        def __init__(self):
+            self.resource = Videos()
+
+        def videos(self):
+            return self.resource
+
+    api = Api()
+    rows = __import__(
+        "modules.production_manager.youtube_api", fromlist=["get_public_video_statistics"]
+    ).get_public_video_statistics(api, ["abc123"])
+    assert rows[0]["view_count"] == 321
+    assert rows[0]["like_count"] == 20
+    assert rows[0]["source"] == "YouTube Data API public statistics"
+    assert api.resource.kwargs["id"] == "abc123"
+
+
+def test_public_video_statistics_handles_empty_ids():
+    from modules.production_manager.youtube_api import get_public_video_statistics
+
+    assert get_public_video_statistics(object(), []) == []
