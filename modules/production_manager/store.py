@@ -92,6 +92,8 @@ class ProductionStore:
             media_type TEXT NOT NULL,
             rights_status TEXT NOT NULL DEFAULT 'unverified',
             source_notes TEXT NOT NULL DEFAULT '',
+            sha256 TEXT,
+            file_size_bytes INTEGER,
             imported_at TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS audit_events (
@@ -108,6 +110,11 @@ class ProductionStore:
         """
         with self._connect() as db:
             db.executescript(schema)
+            columns = {row['name'] for row in db.execute('PRAGMA table_info(footage_assets)')}
+            if 'sha256' not in columns:
+                db.execute('ALTER TABLE footage_assets ADD COLUMN sha256 TEXT')
+            if 'file_size_bytes' not in columns:
+                db.execute('ALTER TABLE footage_assets ADD COLUMN file_size_bytes INTEGER')
 
     @staticmethod
     def _now() -> str:
@@ -242,15 +249,43 @@ class ProductionStore:
     def import_footage(
         self, episode_id: int, asset_key: str, file_path: str, media_type: str,
         *, rights_status: str = "unverified", source_notes: str = "",
+        sha256: str | None = None, file_size_bytes: int | None = None,
     ) -> int:
+        allowed_rights = {"unverified", "needs_review", "original", "licensed", "public_domain", "permission_granted"}
+        if rights_status not in allowed_rights:
+            raise ValueError(f"rights_status must be one of: {sorted(allowed_rights)}")
+        if file_size_bytes is not None and file_size_bytes < 0:
+            raise ValueError("file_size_bytes cannot be negative.")
         with self._connect() as db:
             cur = db.execute(
                 """INSERT INTO footage_assets(episode_id, asset_key, file_path, media_type,
-                   rights_status, source_notes, imported_at) VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (episode_id, asset_key, file_path, media_type, rights_status, source_notes, self._now()),
+                   rights_status, source_notes, sha256, file_size_bytes, imported_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (episode_id, asset_key, file_path, media_type, rights_status, source_notes,
+                 sha256, file_size_bytes, self._now()),
             )
             self._audit(db, "footage_imported", asset_key, {"rights_status": rights_status})
             return int(cur.lastrowid)
+
+    def list_episodes(self, limit: int = 100) -> list[dict[str, Any]]:
+        if limit < 1:
+            raise ValueError("limit must be at least 1.")
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT id, episode_key, title, status, created_at FROM episodes ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def list_approvals(self, limit: int = 100) -> list[dict[str, Any]]:
+        if limit < 1:
+            raise ValueError("limit must be at least 1.")
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT id, action_type, target_key, status, decided_at, note FROM approvals ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     def dashboard_snapshot(self) -> dict[str, Any]:
         """Return compact, JSON-safe counts and recent activity for a future dashboard."""
@@ -266,6 +301,8 @@ class ProductionStore:
             ).fetchall()
             return {
                 "counts": counts,
+                "episodes": self.list_episodes(20),
+                "approvals": self.list_approvals(20),
                 "latest_budget": dict(budget) if budget else None,
                 "recent_events": [
                     {**dict(row), "payload": json.loads(row["payload_json"])} for row in recent
