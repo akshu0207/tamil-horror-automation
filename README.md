@@ -33,7 +33,7 @@ and memory are built around them.
 - Convert screenplays and direction plans into render-independent production blueprints with shot timing, dialogue sequence cues, environment/character visual requirements, per-line voice assets, sound-effect assets, and explicit pending rights status.
 - Track supplied production assets in a local SQLite registry, reuse compatible registered assets by type, and audit blueprint readiness for missing files, rejected assets, and incomplete rights metadata.
 - Generate original, lightweight 2D SVG environment and character concept assets locally from the episode and character descriptions, then register their declared provenance automatically.
-- Coordinate concept, screenplay, narrative review, scene direction, blueprint creation, and asset-readiness auditing through one fail-closed production orchestrator.
+- Coordinate concept, screenplay, narrative review, scene direction, blueprint creation, optional local visual asset production, and final asset-readiness auditing through one fail-closed production orchestrator.
 - Run automated tests with pytest.
 
 ## Run the Director
@@ -82,7 +82,7 @@ The Director implementation lives in `modules/director/`:
 - `production_blueprint.py` and `production_blueprint_engine.py` — render-independent production plans and required visual, voice, and sound asset tracking.
 - `asset_manager.py` — local SQLite asset registry, file checks, reuse lookup, rejection tracking, and blueprint readiness audit.
 - `visual_asset_engine.py` and `visual_engine/svg_provider.py` — dependency-free procedural SVG concept-art generation for environments and character portraits, with automatic local asset registration.
-- `orchestrator.py` — end-to-end planning-stage coordination, stage reports, and explicit production stop/wait statuses.
+- `orchestrator.py` — end-to-end planning and optional visual-production coordination, stage reports, and explicit production stop/wait statuses.
 - `cli.py` — Director command-line entry point.
 - `tests/` — automated tests for Director, provider adapters, and screenplay structure.
 
