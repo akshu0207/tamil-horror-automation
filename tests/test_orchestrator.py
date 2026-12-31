@@ -4,6 +4,7 @@ from modules.director.memory import DirectorMemory
 from modules.director.narrative_review import NarrativeReviewReport, ReviewFinding
 from modules.director.orchestrator import AutonomousProductionOrchestrator
 from modules.director.screenplay_engine import OfflineScreenplayProvider, ScreenplayEngine
+from modules.director.visual_asset_engine import VisualAssetEngine
 
 
 def make_orchestrator(tmp_path, **kwargs):
@@ -70,3 +71,25 @@ def test_orchestrator_serializes_audit_report(tmp_path):
     assert payload["status"] == "awaiting_asset_audit"
     assert payload["episode"]["title"]
     assert payload["blueprint"]["asset_requirements"]
+
+
+
+def test_orchestrator_generates_visual_assets_before_final_asset_audit(tmp_path):
+    manager = AssetProductionManager(tmp_path / "assets.sqlite3")
+    visual_engine = VisualAssetEngine(asset_manager=manager)
+    result = make_orchestrator(
+        tmp_path,
+        asset_manager=manager,
+        asset_base=str(tmp_path),
+        visual_engine=visual_engine,
+        visual_output_directory=str(tmp_path / "visuals"),
+    ).run()
+
+    assert result.visual_report is not None
+    assert result.visual_report.success
+    assert result.visual_report.generated
+    assert result.stages[-1].name == "asset_audit"
+    assert result.status == "awaiting_assets"
+    assert result.asset_audit["ready_count"] > 0
+    assert result.asset_audit["missing"]
+    assert result.to_dict()["visual_report"]["generated"] == result.visual_report.generated
