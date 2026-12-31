@@ -1,0 +1,65 @@
+# AI Director: End-to-end Production Manager
+
+## Product objective
+
+Coordinate original episodic Tamil horror from story development through production, publishing approval, and audience learning. The system is a production assistant, not an unattended publisher: screenplay, rights, animation spend, and public release remain approval-gated.
+
+## Weekly format
+
+One weekly story is planned as one source-footage package. The editor derives up to five connected weekday Shorts from that package and assembles a weekend full episode with connective material and a next-week hook. Shorts and compilation reuse footage; do not budget them as six independent animation projects. A release week is marked funded only when the unique-shot budget is covered. Otherwise the system moves to production/buffer mode and does not invent an upload commitment.
+
+## Kling credit policy and operating rules
+
+Kling's official product guidance says costs depend on model, feature, resolution, duration, audio, reference workflow, and current account access. Its published July 28, 2026 credit guide lists the Basic plan as having no monthly credits and says plan details can change. Some free/eligible workflows may still show account-specific or promotional credits. Therefore:
+
+1. Never hardcode a presumed free monthly credit grant (including old promotional balances).
+2. At the beginning of each planning cycle, record the balance shown in the user's Kling workspace, credit category/source, expiry date, selected model, resolution, duration, audio/reference options, and exact displayed generation cost.
+3. Run one approved test shot before scaling. Record actual credits charged and quality result.
+4. Estimate retries explicitly and protect a reserve. Do not generate until the user approves the shot package and estimated spend.
+5. Recheck the live generation panel before every submission. The manual Kling adapter currently exports prompts only; it does not call Kling, authenticate, spend credits, or download output.
+6. Check current plan terms and rights before monetization. Kling's official credit guide states that Basic generated content is not for commercial use, while paid-plan commercial-use terms and access must be checked against current terms for the actual account. Do not assume a free output is cleared for monetized publication.
+
+The initial `modules/production_manager/kling_budget.py` planner takes verified balance, expiry, per-generation cost, unique weekly shot count, retries, and reserve as inputs. It returns a conservative month plan and only funds complete release weeks. Values must come from the user's account, not a generic web estimate.
+
+## Production workflow
+
+1. Story room: original concept, series arc, Tamil screenplay, character canon and continuity.
+2. Director: scene breakdown, shot list, camera, performance, lighting, sound and aspect-ratio requirements.
+3. Preflight: originality review, character consistency, asset audit, provenance/rights review, runtime and shot-cost estimate.
+4. Approval gate: user approves screenplay, shot package and budget. No generation or spend before approval.
+5. Animation: export Kling manual package; user generates in Kling; import resulting clips and record model/settings/actual cost.
+6. Post-production: Tamil voice, licensed/original music and SFX, captions, transitions, vertical Shorts and weekend episode masters.
+7. Quality control: inspect audio levels, Tamil text/subtitles, continuity, framing, black frames, clipping, rights records and final export.
+8. Packaging: propose title, description, thumbnail brief, hashtags, pinned comment and schedule. User approves before upload.
+9. Audience intelligence: collect video statistics, comments and supported Analytics reports; classify feedback; produce evidence-backed experiments for the next cycle.
+
+## YouTube connection
+
+Use OAuth 2.0 and least-privilege read-only access first.
+
+- YouTube Data API v3: channel/video metadata and comment threads/replies. `commentThreads.list` retrieves top-level threads and a limited number of replies; use `comments.list` with the parent ID to fetch all replies when needed. Comment moderation or replying is a separate write permission and stays disabled until explicitly enabled.
+- YouTube Analytics API: per-video/channel metrics such as views, engaged views, watch time, average view duration/percentage, likes, comments, shares, subscribers gained/lost, and traffic-source reports where supported.
+- YouTube Reporting API: bulk reports, including reach reports for thumbnail impressions and click-through rate. Not every reach metric applies to every Shorts surface.
+- Analytics data is not instantaneous; Google's documentation says targeted Analytics data commonly has 48–72 hours of processing latency. Use Data API video statistics for fresher public counters and label the source/time of every metric.
+
+The manager should explain underperformance with evidence, not guess:
+- Packaging hypothesis: thumbnail impressions and CTR where those metrics apply.
+- Opening hypothesis: early audience retention and average view percentage.
+- Audience mismatch hypothesis: traffic sources, geography/language and viewer feedback.
+- Story/character hypothesis: recurring comment themes, requests, confusion and sentiment.
+- Conversion hypothesis: subscribers gained per video and return-viewer trends where available.
+
+Do not promise a view count, claim hashtags guarantee reach, or label correlation as causation. Recommendations should cite the relevant video, date range, metric and sample size, and propose one test at a time.
+
+## Delivery phases
+
+- Phase 1 — Budget foundation: verified Kling balance/cost inputs, expiry-aware 30-day plan, reserve and no-credit-spend export. Initial planner added; unit tests are authored and need to be run locally.
+- Phase 2 — Production manager: persistent production calendar, shot-level cost ledger, approval records, import checklist, render queue and weekly episode packaging.
+- Phase 3 — YouTube read-only integration: OAuth setup, channel/video sync, comments/replies ingestion, analytics and Reporting API adapters, local SQLite cache.
+- Phase 4 — Audience analyst: retention/CTR/traffic-source/comment analysis, evidence-backed weekly report and test recommendations.
+- Phase 5 — Publishing workflow: upload/scheduling metadata and thumbnail package; publishing and comment replies remain explicit approval actions.
+- Phase 6 — Dashboard and automation: local lightweight dashboard, scheduled refresh, alerts, audit logs, recovery and end-to-end integration tests.
+
+## Current limitations
+
+This repository already has screenplay/direction/asset audit foundations and a manual Kling prompt exporter. The offline screenplay provider is a deterministic scaffold, not a finished creative writer. The production manager and YouTube integration are not yet complete. Do not describe the project as fully autonomous until each phase is implemented, tested against real account data, and reviewed.
