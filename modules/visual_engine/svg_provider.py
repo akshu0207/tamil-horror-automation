@@ -1,0 +1,70 @@
+"""Dependency-free procedural SVG artwork for original production placeholders.
+
+This provider creates simple 2D concept art locally. It does not imitate existing
+franchises or use external assets, but procedural output is not a guarantee of
+global uniqueness or legal clearance.
+"""
+from __future__ import annotations
+
+from hashlib import sha256
+from html import escape
+
+
+class ProceduralSVGProvider:
+    """Create deterministic, stylised SVG environment and character artwork."""
+
+    def _palette(self, seed: str) -> tuple[str, str, str]:
+        digest = sha256(seed.encode("utf-8")).digest()
+        hue = int.from_bytes(digest[:2], "big") % 360
+        accent = (hue + 42 + digest[2] % 70) % 360
+        return (
+            f"hsl({hue}, 32%, 13%)",
+            f"hsl({accent}, 58%, 52%)",
+            f"hsl({(hue + 180) % 360}, 42%, 76%)",
+        )
+
+    def create_environment(self, title: str, description: str) -> str:
+        """Return a self-contained, original 16:9 environment illustration."""
+        if not title.strip() or not description.strip():
+            raise ValueError("Environment title and description are required.")
+        background, accent, light = self._palette(title + description)
+        safe_title = escape(title)
+        safe_description = escape(description[:150])
+        digest = sha256(description.encode("utf-8")).digest()
+        hill = 330 + digest[0] % 100
+        moon_x = 760 + digest[1] % 170
+        return f"""<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="{background}"/><stop offset="1" stop-color="#28394a"/></linearGradient><radialGradient id="glow"><stop stop-color="{light}" stop-opacity=".8"/><stop offset="1" stop-color="{light}" stop-opacity="0"/></radialGradient></defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="{moon_x}" cy="160" r="145" fill="url(#glow)"/><circle cx="{moon_x}" cy="160" r="54" fill="{light}" opacity=".85"/>
+<path d="M0 {hill+90} Q250 {hill-70} 520 {hill+65} T1280 {hill+10} V720 H0Z" fill="#182b32"/>
+<path d="M0 {hill+175} Q280 {hill+20} 610 {hill+165} T1280 {hill+115} V720 H0Z" fill="{accent}" opacity=".32"/>
+<path d="M0 610 Q340 550 650 625 T1280 590 V720 H0Z" fill="#101a24"/>
+<g fill="{accent}" opacity=".72"><rect x="150" y="390" width="90" height="220"/><path d="M130 390 L195 310 L260 390Z"/><rect x="180" y="470" width="24" height="52" fill="{light}"/><rect x="1000" y="430" width="110" height="180"/><path d="M980 430 L1055 350 L1130 430Z"/></g>
+<g fill="{light}" opacity=".7"><circle cx="120" cy="115" r="2"/><circle cx="360" cy="190" r="3"/><circle cx="560" cy="90" r="2"/><circle cx="1110" cy="260" r="2"/><circle cx="900" cy="340" r="2"/></g>
+<text x="48" y="650" fill="{light}" font-family="sans-serif" font-size="24" opacity=".8">{safe_title}</text>
+<desc>{safe_description}</desc></svg>"""
+
+    def create_character(self, name: str, visual_identity: str) -> str:
+        """Return a stylised, original character concept portrait."""
+        if not name.strip() or not visual_identity.strip():
+            raise ValueError("Character name and visual identity are required.")
+        background, accent, light = self._palette(name + visual_identity)
+        safe_name = escape(name)
+        safe_identity = escape(visual_identity[:180])
+        digest = sha256((name + visual_identity).encode("utf-8")).digest()
+        hair = "#171923" if digest[0] % 2 else "#34251f"
+        eye_gap = 12 + digest[1] % 9
+        return f"""<svg xmlns="http://www.w3.org/2000/svg" width="640" height="800" viewBox="0 0 640 800">
+<defs><linearGradient id="back" x2="1" y2="1"><stop stop-color="{background}"/><stop offset="1" stop-color="#39495a"/></linearGradient></defs>
+<rect width="640" height="800" fill="url(#back)"/><circle cx="320" cy="275" r="190" fill="{accent}" opacity=".16"/>
+<path d="M105 800 Q120 535 245 500 L395 500 Q520 535 535 800Z" fill="{accent}"/>
+<path d="M245 490 L245 560 L320 625 L395 560 L395 490Z" fill="{light}" opacity=".85"/>
+<ellipse cx="320" cy="330" rx="130" ry="165" fill="#a9785d"/>
+<path d="M190 320 Q165 120 320 125 Q475 120 450 330 Q420 220 365 210 Q285 260 190 235Z" fill="{hair}"/>
+<path d="M205 330 Q190 250 220 205 Q195 350 215 390Z M435 330 Q450 250 420 205 Q445 350 425 390Z" fill="{hair}"/>
+<g fill="#201b1b"><ellipse cx="{320-eye_gap*2}" cy="335" rx="12" ry="8"/><ellipse cx="{320+eye_gap*2}" cy="335" rx="12" ry="8"/></g>
+<path d="M285 405 Q320 425 355 405" fill="none" stroke="#512e2c" stroke-width="7" stroke-linecap="round"/>
+<path d="M250 540 L320 625 L390 540" fill="none" stroke="{light}" stroke-width="8" opacity=".7"/>
+<text x="32" y="748" fill="{light}" font-family="sans-serif" font-size="30">{safe_name}</text>
+<desc>{safe_identity}</desc></svg>"""
