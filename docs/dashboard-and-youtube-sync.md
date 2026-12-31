@@ -137,3 +137,8 @@ not publish videos or respond to viewers.
 ## Evidence-ranked growth action queue
 
 Each sync now includes an action_plan assembled from channel-relative retention/packaging diagnostics and comment-theme counts. Measured analytics signals rank ahead of comment heuristics. Comment-derived actions are explicitly low-confidence and require reading original comments. The queue is capped and deduplicated to encourage a small number of meaningful experiments. It does not predict reach or make automatic edits.
+
+
+## Creative Studio brief
+
+The Director orchestration now attaches a `creative_brief` to each production run. It contains scene cards, a dialogue review checklist, canonical character reference and performance rules when a profile is configured, plus an episode-ending bridge and questions for planning the next instalment. Scene-role labels are editorial prompts, not an automated claim that a screenplay's structure is effective. Tamil script counts do not assess grammar or naturalness. The brief never rewrites dialogue or changes approved world canon; a human must review it.

@@ -24,6 +24,7 @@ and memory are built around them.
 - Block audio mixing unless narration, background music, and every sound-effect stem have complete rights/provenance records.
 - Block final video rendering unless every scene image and the final audio master has a complete rights/provenance record.
 - Expand pitches into structured screenplays with scene action, emotional beats, camera directions, sound cues, and dialogue.
+- Package screenplays into Creative Studio briefs with scene cards, dialogue-review checklists, canonical character guardrails, and an episode-to-episode suspense planning sheet; human review remains required.
 - Keep deterministic offline providers for development and automated tests; these are scaffolds, not AI-quality creative generation.
 - Store fictional worlds, stable character identities, relationships, and explicitly approved continuity events in local SQLite; non-canonical proposals are excluded from story context.
 - Store provider-independent, versioned character bibles in `config/characters/` and load them through a validated profile contract; Aathirai (ஆதிரை), nicknamed Kichu (கிச்சு), is the first canonical recurring character. Her visual reference image, voice reference, and final animation provider remain explicitly pending.
@@ -85,6 +86,7 @@ The Director implementation lives in `modules/director/`:
 - `rights_gate.py` — fail-closed provenance metadata validation for production media.
 - `screenplay.py` and `screenplay_engine.py` — typed screenplay artefacts and provider-driven expansion.
 - `screenplay_validator.py` — deterministic structural and registered-character validation gate.
+- `creative_studio.py` — scene cards, dialogue review, character continuity reference, and serial suspense planning.
 - `narrative_review.py` — provider-independent narrative review contract and free offline heuristic reviewer.
 - `scene_direction.py` and `direction_engine.py` — typed shot plans, performance cues, and validated scene-by-scene directing plans.
 - `production_blueprint.py` and `production_blueprint_engine.py` — render-independent production plans and required visual, voice, and sound asset tracking.

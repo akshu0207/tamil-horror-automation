@@ -9,6 +9,7 @@ from typing import Any
 from modules.director.asset_manager import AssetProductionManager
 from modules.director.character_profiles import CharacterProfile
 from modules.director.core import DirectorCore
+from modules.director.creative_studio import build_creative_studio_brief
 from modules.director.direction_engine import SceneDirectionEngine
 from modules.director.models import EpisodePitch
 from modules.director.narrative_review import NarrativeReviewEngine, NarrativeReviewReport
@@ -40,6 +41,7 @@ class ProductionRun:
     status: str
     error: str | None = None
     visual_report: dict[str, Any] | None = None
+    creative_brief: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -53,6 +55,7 @@ class ProductionRun:
             "status": self.status,
             "error": self.error,
             "visual_report": asdict(self.visual_report) if self.visual_report else None,
+            "creative_brief": self.creative_brief,
         }
 
 
@@ -94,7 +97,7 @@ class AutonomousProductionOrchestrator:
 
     def run(self, *, world_id: str | None = None) -> ProductionRun:
         stages: list[StageResult] = []
-        episode = screenplay = review = direction = blueprint = audit = visual_report = None
+        episode = screenplay = review = direction = blueprint = audit = visual_report = creative_brief = None
 
         def failed(stage: str, exc: Exception) -> ProductionRun:
             stages.append(StageResult(stage, "failed", str(exc)))
@@ -118,7 +121,9 @@ class AutonomousProductionOrchestrator:
 
         try:
             screenplay = self.screenplay_engine.create(episode, world_id=world_id)
+            creative_brief = build_creative_studio_brief(screenplay, self.lead_character_profile)
             stages.append(StageResult("screenplay", "completed", screenplay.screenplay_id))
+            stages.append(StageResult("creative_studio", "completed", "Scene cards, dialogue review and continuity brief prepared."))
         except Exception as exc:
             return failed("screenplay", exc)
 
@@ -133,6 +138,7 @@ class AutonomousProductionOrchestrator:
                     episode, screenplay, review, None, None, None,
                     stages, "blocked_by_narrative_review",
                     "Narrative review reported blocker findings.",
+                    creative_brief=creative_brief,
                 )
         except Exception as exc:
             return failed("narrative_review", exc)
@@ -170,6 +176,7 @@ class AutonomousProductionOrchestrator:
             return ProductionRun(
                 episode, screenplay, review, direction, blueprint, None,
                 stages, "awaiting_asset_audit", visual_report=visual_report,
+                creative_brief=creative_brief,
             )
 
         try:
@@ -185,6 +192,7 @@ class AutonomousProductionOrchestrator:
             episode, screenplay, review, direction, blueprint, audit,
             stages, "ready_for_production" if audit["ready"] else "awaiting_assets",
             visual_report=visual_report,
+            creative_brief=creative_brief,
         )
 
     def prepare_animation(
