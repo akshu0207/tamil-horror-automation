@@ -21,6 +21,7 @@ and memory are built around them.
   science fiction, drama, romance, and adventure.
 - Generate episode pitches through a replaceable creative-provider interface.
 - Apply originality-first generation rules and compare new pitches against the project's internal story archive.
+- Block audio mixing unless narration, background music, and every sound-effect stem have complete rights/provenance records.
 - Block final video rendering unless every scene image and the final audio master has a complete rights/provenance record.
 - Expand pitches into structured screenplays with scene action, emotional beats, camera directions, sound cues, and dialogue.
 - Keep deterministic offline providers for development and automated tests; these are scaffolds, not AI-quality creative generation.
@@ -123,9 +124,13 @@ The audio mixer reads `config/audio_presets.json`:
 python modules/audio_engine/audio_mixer.py --profile config/audio_presets.json
 ```
 
-Update the profile's narration, music, cue timestamps, and output path before
-production use. Confirm that every music and sound-effect asset is licensed for
-your intended YouTube use.
+Update the profile's narration, music, cue timestamps, output path, and an
+`assets` provenance record for every input stem (narration, optional music, and
+each sound effect) before mixing. The mixer now stops before FFmpeg if any input
+has missing, invalid, or duplicate rights metadata. See the [media rights and
+provenance guide](docs/media-rights-provenance.md) for the required fields.
+Metadata validation does not independently verify licences or ownership; review
+the actual terms and evidence for your intended YouTube use.
 
 ## Vertical video rendering
 
