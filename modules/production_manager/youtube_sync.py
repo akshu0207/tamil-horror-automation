@@ -83,7 +83,7 @@ class YouTubeSyncStore:
                 author TEXT NOT NULL, text TEXT NOT NULL, published_at TEXT NOT NULL,
                 like_count INTEGER NOT NULL DEFAULT 0, parent_id TEXT
             );
-            CREATE TABLE IF NOT EXISTS youtube_sync_runs (
+            CREATE TABLE IF NOT EXISTS youtube_channel_reports (\n                id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, report_json TEXT NOT NULL\n            );\n            CREATE TABLE IF NOT EXISTS youtube_sync_runs (
                 id INTEGER PRIMARY KEY, channel_id TEXT NOT NULL, channel_title TEXT NOT NULL,
                 started_at TEXT NOT NULL, completed_at TEXT NOT NULL, videos_synced INTEGER NOT NULL,
                 comments_synced INTEGER NOT NULL, warnings_json TEXT NOT NULL
@@ -141,14 +141,22 @@ class YouTubeSyncStore:
                 (video_id,start_date,end_date)).fetchall()
         return [{"format": row["format"], **json.loads(row["metrics_json"])} for row in rows]
 
+    def save_report(self, report: dict[str, Any]) -> None:
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO youtube_channel_reports(created_at, report_json) VALUES (?, ?)",
+                (datetime.now(timezone.utc).isoformat(),
+                 json.dumps(report, ensure_ascii=False, sort_keys=True)),
+            )
+
     def dashboard_summary(self) -> dict[str, Any]:
         with self._connect() as db:
             video_count = db.execute("SELECT COUNT(*) FROM youtube_videos").fetchone()[0]
             comment_count = db.execute("SELECT COUNT(*) FROM youtube_comments").fetchone()[0]
-            run = db.execute("SELECT * FROM youtube_sync_runs ORDER BY id DESC LIMIT 1").fetchone()
+            run = db.execute("SELECT * FROM youtube_sync_runs ORDER BY id DESC LIMIT 1").fetchone()\n            report = db.execute("SELECT report_json FROM youtube_channel_reports ORDER BY id DESC LIMIT 1").fetchone()
         return {
             "videos_stored": video_count, "comments_stored": comment_count,
-            "last_sync": dict(run) if run else None,
+            "last_sync": dict(run) if run else None,\n            "latest_report": json.loads(report["report_json"]) if report else None,
         }
 
 
@@ -271,8 +279,7 @@ class YouTubeSyncService:
                 "baseline_videos": len(peer),
             })
 
-        self.store.record_run(channel, started, len(videos), comment_total, warnings)
-        return {
+        result = {
             "channel": channel, "date_range": {"start": start_date, "end": end_date},
             "videos_synced": len(videos), "comments_synced": comment_total,
             "video_reports": reports, "comment_reports": comment_reports, "warnings": warnings,
@@ -284,3 +291,6 @@ class YouTubeSyncService:
                 "Comment themes are keyword heuristics and require human review.",
             ],
         }
+        self.store.save_report(result)
+        self.store.record_run(channel, started, len(videos), comment_total, warnings)
+        return result
