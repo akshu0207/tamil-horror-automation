@@ -10,6 +10,7 @@ from typing import Protocol
 
 from modules.director.memory import DirectorMemory
 from modules.director.models import CharacterBlueprint, EpisodePitch, SUPPORTED_GENRES
+from modules.director.originality import audit_against_archive
 
 
 class CreativeProvider(Protocol):
@@ -138,6 +139,17 @@ class DirectorCore:
             raise ValueError("Creative provider returned a pitch in the wrong genre.")
         if self.memory.title_exists(pitch.title):
             raise ValueError(f"Creative provider repeated an existing title: {pitch.title}")
+        archive = {
+            item.episode_id: " ".join([item.title, item.logline, item.premise])
+            for item in self.memory.recent_pitches(limit=10000)
+        }
+        candidate = " ".join([pitch.title, pitch.logline, pitch.premise])
+        audit = audit_against_archive(candidate, archive)
+        if not audit["passed"]:
+            raise ValueError(
+                "Potential internal story similarity detected against "
+                f"{audit['similar_to']} (score={audit['highest_similarity']})."
+            )
         self.memory.save_pitch(pitch)
         for character in pitch.characters:
             self.memory.save_character(character)
