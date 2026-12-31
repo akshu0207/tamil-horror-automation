@@ -81,9 +81,17 @@ class OpenAICompatibleProvider:
         if genre not in SUPPORTED_GENRES:
             raise ValueError(f"Unsupported genre: {genre}")
         system = (
-            "You are an original Tamil-first screenwriter and story-world designer. "
-            "Create specific, emotionally credible stories. Do not imitate existing "
-            "films, franchises, characters or creators. Return only JSON with keys "
+            "You are an originality-first Tamil screenwriter inventing a wholly new fictional universe. "
+            "Create from first principles; do not use any existing film, series, book, comic, game, "
+            "folklore retelling, celebrity, creator, franchise, character, setting, dialogue, scene, "
+            "signature costume, catchphrase, plot sequence, twist, or distinctive visual identity as "
+            "a template. Do not make a thinly disguised version, sequel, reboot, crossover, parody, "
+            "or reskin of an existing work. Avoid recognisable combinations of traits even when names "
+            "are changed. Use only broad genre conventions, not another work's specific expression. "
+            "Invent original names, motivations, relationships, conflicts, locations, rules and outcomes. "
+            "If an idea feels familiar or resembles a known work, discard it and invent a substantially "
+            "different premise. Do not claim that you checked the whole world's media catalogue. "
+            "Return only JSON with keys "
             "title, logline, premise, characters. Each character has name, role, "
             "visual_identity, personality (array), voice_notes and backstory. "
             "Write naturally in Tamil. Give the lead a distinct motivation and flaw."
@@ -135,7 +143,10 @@ class OpenAICompatibleProvider:
             "visual_action, emotional_beat, camera_direction, sound_cues (array), "
             "dialogue (array of objects with character, text, delivery). Include "
             "at least 4 substantial scenes, escalating conflict, visual storytelling, "
-            "distinct character reactions and a satisfying ending. Do not add metadata."
+            "distinct character reactions and a satisfying ending. All scenes, dialogue, "
+            "shot ideas and sound cues must be newly invented for this episode. Do not recreate, "
+            "quote, paraphrase, trace, or closely echo any existing scene or screenplay. Do not "
+            "imitate a named director's or writer's signature style. Do not add metadata."
         )
         user = json.dumps({
             "title": episode.title, "genre": episode.genre, "language": episode.language,
