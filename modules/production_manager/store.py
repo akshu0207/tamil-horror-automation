@@ -152,15 +152,15 @@ class ProductionStore:
             self._audit(db, "budget_verified", month, {"credits_granted": credits_granted, "expiry": expiry})
             return int(db.execute("SELECT id FROM monthly_budgets WHERE month=?", (month,)).fetchone()["id"])
 
-    def create_episode(self, episode_key: str, title: str) -> int:
-        if not episode_key.strip() or not title.strip():
-            raise ValueError("episode_key and title are required.")
+    def create_episode(self, episode_key: str, title: str, *, status: str = "planning") -> int:
+        if not episode_key.strip() or not title.strip() or not status.strip():
+            raise ValueError("episode_key, title and status are required.")
         with self._connect() as db:
             cur = db.execute(
-                "INSERT INTO episodes(episode_key, title, created_at) VALUES (?, ?, ?)",
-                (episode_key, title, self._now()),
+                "INSERT INTO episodes(episode_key, title, status, created_at) VALUES (?, ?, ?, ?)",
+                (episode_key, title, status, self._now()),
             )
-            self._audit(db, "episode_created", episode_key, {"title": title})
+            self._audit(db, "episode_created", episode_key, {"title": title, "status": status})
             return int(cur.lastrowid)
 
     def add_content_item(
