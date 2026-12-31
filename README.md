@@ -29,6 +29,7 @@ and memory are built around them.
 - Pass approved world canon into screenplay-provider requests so hosted screenplay generation can preserve established identities, relationships, world rules, and events.
 - Validate screenplay metadata, scene numbering, dialogue speakers, and registered character identity before returning a screenplay; reject invalid output.
 - Run a separate offline narrative-review pass that reports evidence-backed craft warnings and suggested improvements without silently editing screenplays or canon.
+- Translate approved screenplays into structured scene-direction plans with shot lists, camera movement, character blocking, performance cues, lighting, atmosphere, sound design, and transitions; validate scene traceability and declared performers.
 - Run automated tests with pytest.
 
 ## Run the Director
@@ -73,12 +74,13 @@ The Director implementation lives in `modules/director/`:
 - `screenplay.py` and `screenplay_engine.py` — typed screenplay artefacts and provider-driven expansion.
 - `screenplay_validator.py` — deterministic structural and registered-character validation gate.
 - `narrative_review.py` — provider-independent narrative review contract and free offline heuristic reviewer.
+- `scene_direction.py` and `direction_engine.py` — typed shot plans, performance cues, and validated scene-by-scene directing plans.
 - `cli.py` — Director command-line entry point.
 - `tests/` — automated tests for Director, provider adapters, and screenplay structure.
 
 The optional local and hosted adapters can generate episode concepts and character
 blueprints. The hosted adapter can also expand a pitch into a structured screenplay.
-The default screenplay layer remains a deterministic offline scaffold. Persistent fictional-world continuity and canon storage are implemented as a provider-independent SQLite foundation and can now be injected into screenplay generation. The hosted screenplay adapter receives this context and is prompted to preserve it; the offline scaffold accepts the context contract but does not perform creative canon reasoning. Every generated screenplay now passes a deterministic validation gate for metadata, scene numbering, declared dialogue speakers, and registered character identity. A separate offline narrative-review layer flags measurable craft warning signs and provides evidence and suggestions; its heuristic score is not a quality guarantee, and it cannot reliably judge deep plot meaning or prove global originality. Visual generation, character animation, lip-sync, and automatic YouTube publishing are not yet implemented. A generated concept is a
+The default screenplay layer remains a deterministic offline scaffold. Persistent fictional-world continuity and canon storage are implemented as a provider-independent SQLite foundation and can now be injected into screenplay generation. The hosted screenplay adapter receives this context and is prompted to preserve it; the offline scaffold accepts the context contract but does not perform creative canon reasoning. Every generated screenplay now passes a deterministic validation gate for metadata, scene numbering, declared dialogue speakers, and registered character identity. A separate offline narrative-review layer flags measurable craft warning signs and provides evidence and suggestions; its heuristic score is not a quality guarantee, and it cannot reliably judge deep plot meaning or prove global originality. The offline scene-direction provider is a production-planning scaffold, not semantic AI direction. Visual generation, character animation, lip-sync, and automatic YouTube publishing are not yet implemented. A generated concept is a
 creative draft, not verified global originality or legal clearance. Prompts prohibit
 imitation and an internal text-similarity gate catches close collisions with archived
 project stories; neither can prove that an idea has never appeared anywhere in the
