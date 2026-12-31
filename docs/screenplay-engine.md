@@ -24,6 +24,42 @@ vendor or network service.
 - The offline provider accepts the same context contract but remains a structural
   scaffold; it does not claim to reason creatively over canon.
 
+
+## Narrative review
+
+`narrative_review.py` provides a separate, replaceable review layer:
+
+- `NarrativeReviewEngine` checks that a review belongs to the requested episode
+  and screenplay.
+- `OfflineNarrativeReviewer` flags observable warning signs such as repeated
+  emotional-beat wording, repeated visual-action wording, identical camera
+  direction across scenes, dialogue concentrated in one scene, unused pitched
+  characters, and unusually brief hook or ending descriptions.
+- Findings include category, code, severity, evidence, and a suggested revision.
+- The report includes a transparent heuristic score. It is not a prediction of
+  audience reception, and warnings do not automatically block production.
+- The reviewer never edits the screenplay or changes fictional-world canon.
+
+This offline reviewer cannot determine whether a plot twist is genuinely clever,
+whether a character's choice is psychologically convincing, whether a mystery
+is fair, or whether prose semantically violates a world rule. It cannot prove
+global originality. Those tasks need a stronger semantic reviewer and/or human
+approval. A future provider can implement the `NarrativeReviewer` protocol
+without changing the review engine or adding dependencies to the offline path.
+
+Example:
+
+```python
+from modules.director.narrative_review import NarrativeReviewEngine
+
+report = NarrativeReviewEngine().review(episode_pitch, screenplay)
+print(report.score, report.passed)
+for finding in report.findings:
+    print(finding.severity, finding.category, finding.message)
+    print("Evidence:", finding.evidence)
+    print("Suggestion:", finding.suggestion)
+```
+
 ## Validation boundary
 
 The current validator is deterministic. It can detect structural errors, unknown
