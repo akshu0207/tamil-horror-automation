@@ -92,7 +92,8 @@ def build_monthly_plan(config: KlingBudgetInput) -> KlingMonthlyPlan:
         finish = min(cursor + timedelta(days=6), end_date)
         credit_days = max(0, (min(finish, config.credits_expire_on) - cursor).days + 1) if cursor <= config.credits_expire_on else 0
         complete_credit_window = credit_days == (finish - cursor).days + 1
-        funded = complete_credit_window and remaining >= weekly_cost
+        complete_release_week = (finish - cursor).days + 1 == 7
+        funded = complete_credit_window and complete_release_week and remaining >= weekly_cost
         if funded:
             remaining -= weekly_cost
             status = "production_funded"
