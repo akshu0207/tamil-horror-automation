@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
+
+from modules.director.models import CharacterBlueprint, EpisodePitch
 
 
 DEFAULT_CHARACTER_DIRECTORY = Path(__file__).resolve().parents[2] / "config" / "characters"
@@ -28,6 +30,41 @@ class CharacterProfile:
     story_rules: dict[str, Any]
     visual_reference: dict[str, Any]
     production_status: dict[str, Any]
+
+    def to_blueprint(self) -> CharacterBlueprint:
+        """Convert this canonical bible into the Director's shared character model."""
+        traits = list(self.personality.get("traits", []))
+        for key in ("contradiction", "humour_style", "emotional_style", "fear_response"):
+            value = self.personality.get(key)
+            if value:
+                traits.append(f"{key.replace('_', ' ').title()}: {value}")
+        voice = self.language.get("voice_direction", "")
+        dialogue = self.language.get("dialogue_style", "")
+        visual = dict(self.visual_identity)
+        visual["age_presentation"] = f"{self.age}-year-old; " + visual.get("age_presentation", "")
+        visual["canonical_name"] = self.canonical_name
+        visual["nickname"] = f"{self.nickname} ({self.nickname_romanized})"
+        visual["performance_rules"] = list(self.performance_rules)
+        return CharacterBlueprint(
+            name=self.canonical_name,
+            role="protagonist",
+            visual_identity=json.dumps(visual, ensure_ascii=False, sort_keys=True),
+            personality=traits,
+            voice_notes=" ".join(part for part in (dialogue, voice) if part),
+            backstory=(
+                f"Recurring character {self.romanized_name}, affectionately called "
+                f"{self.nickname} ({self.nickname_romanized}). "
+                f"Nickname origin: {self.personality.get('nickname_origin', 'Not specified')}"
+            ),
+            character_id=self.character_id,
+        )
+
+    def apply_to_episode(self, episode: EpisodePitch) -> EpisodePitch:
+        """Replace the episode's lead with this canonical character, preserving its cast."""
+        if not episode.characters:
+            raise ValueError("Cannot apply a character profile to an episode without characters.")
+        characters = [self.to_blueprint(), *episode.characters[1:]]
+        return replace(episode, characters=characters)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "CharacterProfile":
