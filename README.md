@@ -306,3 +306,21 @@ print(job.job_id, job.status, job.artifact_path)
 The default provider is `kling_manual`. This creates a local JSON package and SQLite
 job record only; it does not connect to Kling, spend credits, or download video.
 Review the package and current Kling settings/costs yourself before generating.
+
+
+## Local Production Desk
+
+Start the lightweight local dashboard:
+
+```powershell
+python -m modules.production_manager.dashboard
+```
+
+Then open http://127.0.0.1:8765. It supports local weekly release planning,
+manually recording a verified Kling credit balance, production counts and
+YouTube sync status. It does not generate, spend credits or publish.
+
+See [Dashboard and YouTube sync guide](docs/dashboard-and-youtube-sync.md)
+for the optional read-only channel analytics setup. See
+[SQLite Production Ledger](docs/sqlite-production-ledger.md) for persisted
+production records and approval safeguards.
