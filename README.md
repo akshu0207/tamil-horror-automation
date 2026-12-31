@@ -43,6 +43,9 @@ and memory are built around them.
 - Provide a Blender-first, headless 3D render backend with conservative thread limits, PNG-sequence output, timeouts, and frame validation. Blender remains an optional external application.
 - Coordinate concept, screenplay, narrative review, scene direction, blueprint creation, optional local visual asset production, and final asset-readiness auditing through one fail-closed production orchestrator.
 - Export approved, asset-audited production blueprints into persistent manual Kling animation jobs; the orchestrator maps every planned shot into a character-consistent prompt package and never spends credits or calls a remote API.
+- Build deterministic media handoff plans from production blueprints, mapping visual assets, per-line Tamil voice tasks, and original sound-design tasks.
+- Generate SRT subtitles only from explicitly reviewed timings; never invent dialogue timing from text length.
+- Run ffprobe-based export QC for portrait dimensions, audio/video streams, duration and file integrity.
 - Run automated tests with pytest.
 
 ## Run the Director
@@ -91,6 +94,7 @@ The Director implementation lives in `modules/director/`:
 - `scene_direction.py` and `direction_engine.py` — typed shot plans, performance cues, and validated scene-by-scene directing plans.
 - `production_blueprint.py` and `production_blueprint_engine.py` — render-independent production plans and required visual, voice, and sound asset tracking.
 - `asset_manager.py` — local SQLite asset registry, file checks, reuse lookup, rejection tracking, and blueprint readiness audit.
+- `modules/production_manager/media_pipeline.py` — blueprint-to-media handoff, timed SRT generation, and ffprobe technical QC.
 - `visual_asset_engine.py` and `visual_engine/svg_provider.py` — dependency-free procedural SVG concept-art generation for environments and character portraits, with automatic local asset registration.
 - `animation_engine.py` — creates animated SVG character assets and deterministic static frame sequences.
 - `video_engine/blender_backend.py` — optional Blender background-render adapter for bounded PNG frame sequences; Blender is installed separately and is not a Python dependency.
@@ -338,3 +342,10 @@ See [Dashboard and YouTube sync guide](docs/dashboard-and-youtube-sync.md)
 for the optional read-only channel analytics setup. See
 [SQLite Production Ledger](docs/sqlite-production-ledger.md) for persisted
 production records and approval safeguards.
+
+
+### Media production handoff
+
+Create a local work package from a recorded production blueprint using `build_media_plan(blueprint.to_dict(), asset_paths, voice_by_character={...})`. It maps planned shots to visual assets, dialogue lines to separate voice-generation tasks, and sound cues to original/cleared asset tasks. Missing visual mappings block render readiness. The plan does not generate voice automatically or assert that a file path is rights-cleared.
+
+Use `write_srt(cues, path)` with explicitly reviewed start/end timings to create Tamil-compatible UTF-8 SRT captions. It rejects invalid, overlapping, or unordered cues rather than guessing timing. After rendering with the existing FFmpeg renderer, `inspect_render(path)` uses ffprobe to check portrait dimensions, audio/video streams and duration. Technical QC is not creative or rights approval.
