@@ -127,7 +127,11 @@ class PillowCharacterFrameRasterizer:
                  shoulder[0]/sx+22, shoulder[1]/sy+22), accent)
 
         font = ImageFont.load_default()
-        draw.text(p(32, 748), name, fill=(220, 220, 220, 255), font=font)
+        try:
+            draw.text(p(32, 748), name, fill=(220, 220, 220, 255), font=font)
+        except UnicodeEncodeError:
+            # Pillow's built-in bitmap font may not contain Tamil glyphs.
+            draw.text(p(32, 748), "Original character", fill=(220, 220, 220, 255), font=font)
         png_path.parent.mkdir(parents=True, exist_ok=True)
         transparent.save(png_path, format="PNG")
 
