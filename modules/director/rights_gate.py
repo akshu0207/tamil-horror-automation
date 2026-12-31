@@ -64,7 +64,7 @@ def validate_production_assets(
 ) -> list[dict[str, str]]:
     """Require valid rights metadata for every file entering a production render."""
     if not isinstance(records, list):
-        raise ValueError("Manifest must contain an 'assets' list with rights metadata.")
+        raise ValueError("Production blocked: rights metadata missing; manifest must contain an 'assets' list.")
 
     validated = [validate_asset_record(item) for item in records]
     by_path: dict[str, dict[str, str]] = {}
