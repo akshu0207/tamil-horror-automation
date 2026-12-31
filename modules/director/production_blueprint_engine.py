@@ -57,10 +57,21 @@ class ProductionBlueprintEngine:
                 )
                 for shot in directed_scene.shots
             ]
-            dialogue = [
-                DialogueCue(index, line.character, line.text, line.delivery)
-                for index, line in enumerate(scripted_scene.dialogue, start=1)
-            ]
+            dialogue = []
+            for index, line in enumerate(scripted_scene.dialogue, start=1):
+                dialogue.append(DialogueCue(index, line.character, line.text, line.delivery))
+                requirements.append(AssetRequirement(
+                    f"scene-{scripted_scene.number:03d}-dialogue-{index:03d}",
+                    "dialogue_voice",
+                    f"Original voice recording for {line.character}: {line.text}",
+                    character_id=characters[line.character.casefold()].character_id,
+                ))
+            for index, cue in enumerate(directed_scene.sound_design, start=1):
+                requirements.append(AssetRequirement(
+                    f"scene-{scripted_scene.number:03d}-sound-{index:03d}",
+                    "sound_effect",
+                    f"Sound design asset for scene {scripted_scene.number}: {cue}",
+                ))
             scenes.append(ProductionScene(
                 scene_number=scripted_scene.number,
                 shots=shots,
