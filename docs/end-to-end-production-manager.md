@@ -35,9 +35,9 @@ The initial `modules/production_manager/kling_budget.py` planner takes verified 
 
 ## YouTube connection
 
-Use OAuth 2.0 and least-privilege read-only access first.
+Use OAuth 2.0 and least-privilege read-only access first. The current adapter uses `youtube.readonly` and `yt-analytics.readonly` for private channel identity and analytics. Public published comments are read through a separate Data API key service, avoiding the broader `youtube.force-ssl` OAuth scope. Held-for-review comments and private/unlisted comment access are deliberately out of scope for the first release.
 
-- YouTube Data API v3: channel/video metadata and comment threads/replies. `commentThreads.list` retrieves top-level threads and a limited number of replies; use `comments.list` with the parent ID to fetch all replies when needed. Comment moderation or replying is a separate write permission and stays disabled until explicitly enabled.
+- YouTube Data API v3: channel/video metadata, public counters, and published comment threads/replies. `commentThreads.list` returns a limited number of replies (up to five); use `comments.list` with the parent ID to fetch all replies when needed. Comment moderation or replying is a separate write permission and is not implemented.
 - YouTube Analytics API: per-video/channel metrics such as views, engaged views, watch time, average view duration/percentage, likes, comments, shares, subscribers gained/lost, and traffic-source reports where supported.
 - YouTube Reporting API: bulk reports, including reach reports for thumbnail impressions and click-through rate. Not every reach metric applies to every Shorts surface.
 - Analytics data is not instantaneous; Google's documentation says targeted Analytics data commonly has 48–72 hours of processing latency. Use Data API video statistics for fresher public counters and label the source/time of every metric.
@@ -62,7 +62,7 @@ Do not promise a view count, claim hashtags guarantee reach, or label correlatio
 
 ## Current limitations
 
-This repository already has screenplay/direction/asset audit foundations and a manual Kling prompt exporter. The offline screenplay provider is a deterministic scaffold, not a finished creative writer. The production manager and YouTube integration are not yet complete. Do not describe the project as fully autonomous until each phase is implemented, tested against real account data, and reviewed.
+This repository already has screenplay/direction/asset audit foundations and a manual Kling prompt exporter. The offline screenplay provider is a deterministic scaffold, not a finished creative writer. The production manager and YouTube integration are not yet complete. A read-only OAuth/API adapter, public comment retrieval, public video counters, analytics query adapter, and evidence-based diagnostics are now scaffolded; they still need local tests, real Google Cloud OAuth/API-key setup, database persistence, sync scheduling, and dashboard integration. Do not describe the project as fully autonomous until each phase is implemented, tested against real account data, and reviewed.
 
 
 ## Verified Kling production references (reviewed 2026-12-31)
@@ -73,3 +73,13 @@ This repository already has screenplay/direction/asset audit foundations and a m
 - [Free-credit amount caveat](https://no-lang.com/en/learn/kling-ai-free-tier-2026): secondary observation that the non-subscriber monthly credit amount is not published and 66 credits is an observed account amount, not a promise. Always trust the signed-in account display.
 
 **Tamil production consequence:** keep Kling native audio off for Tamil dialogue shots unless the selected model explicitly supports Tamil in the current UI. The director should budget external Tamil narration/dialogue and sound design separately.
+
+
+### Local YouTube connection setup (read-only)
+
+1. In Google Cloud Console, create/select a project and enable YouTube Data API v3 and YouTube Analytics API.
+2. Create a desktop OAuth client for the channel-owner connection and download its client JSON to `secrets/youtube-client-secret.json`. Do not commit this file.
+3. Create a restricted YouTube Data API key for public published comment reads. Store it in the local `.env`; do not commit it.
+4. Install the optional integration dependencies: `pip install -r requirements-youtube.txt`.
+5. Run the OAuth adapter locally; its token is stored under `data/youtube-token.json`, which is gitignored. Use only the scopes declared in `youtube_api.py`.
+6. The first release reads public video comments and channel analytics. It does not upload, schedule, reply, delete or moderate content.
