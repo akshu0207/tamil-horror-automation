@@ -22,6 +22,7 @@ def test_recorder_persists_director_run_and_shot_plan(tmp_path):
     record = ProductionRunRecorder(store, tmp_path / "output").record(run)
     assert record["episode_key"] == run.episode.episode_id
     assert store.dashboard_snapshot()["counts"]["episodes"] == 1
+    assert store.list_episodes()[0]["status"] == run.status
     assert store.dashboard_snapshot()["counts"]["shots"] == len(record["shot_records"])
     assert (tmp_path / "output" / f"{run.episode.episode_id}.json").is_file()
 
