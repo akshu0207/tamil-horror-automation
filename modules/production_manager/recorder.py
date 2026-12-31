@@ -22,7 +22,7 @@ class ProductionRunRecorder:
             raise ValueError("Cannot persist a production run without an episode concept.")
         episode = run.episode
         episode_key = episode.episode_id
-        episode_id = self.store.create_episode(episode_key, episode.title)
+        episode_id = self.store.create_episode(episode_key, episode.title, status=run.status)
         shot_records: list[dict[str, Any]] = []
 
         if run.direction is not None:
