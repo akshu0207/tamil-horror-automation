@@ -44,7 +44,7 @@ The Director implementation lives in `modules/director/`:
 - `models.py` — typed episode pitches and character blueprints.
 - `memory.py` — local SQLite persistence for episode history and character identity.
 - `core.py` — genre selection, provider contract, and orchestration.
-- `ollama_provider.py` — optional local Ollama adapter; not required for development.
+- `ollama_provider.py` — optional local Ollama adapter; not required for development.\n- `api_provider.py` — optional configurable OpenAI-compatible adapter for pitches and screenplays; no provider is hardcoded.
 - `screenplay.py` and `screenplay_engine.py` — typed screenplay artefacts and provider-driven expansion.
 - `cli.py` — Director command-line entry point.
 - `tests/` — automated tests for Director, provider adapters, and screenplay structure.
