@@ -59,6 +59,7 @@ class CharacterAnimationEngine:
         fps: int = 12,
         expression: str = "curious",
         motion: str = "idle",
+        transparent_background: bool = False,
     ) -> AnimationFrameSequence:
         """Export a numbered sequence of static SVG frames for later rasterisation."""
         if not asset_key.strip():
@@ -79,6 +80,7 @@ class CharacterAnimationEngine:
                 frame_count=frame_count,
                 expression=expression,
                 motion=motion,
+                transparent_background=transparent_background,
             )
             target = root / f"{slug}_{index + 1:04d}.svg"
             target.write_text(svg, encoding="utf-8")
