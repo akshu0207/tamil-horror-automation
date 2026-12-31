@@ -61,8 +61,55 @@ A URL in metadata is evidence to review, not automatic proof of commercial right
 Keep copies of licence terms, receipts, source URLs, prompt/version details, and
 creation dates alongside the production record.
 
-The current renderer gate covers scene images and the final audio master. It does
-not yet inspect each narration, music, or sound-effect stem at the audio-mixing
-stage, nor does it perform reverse-image, audio-fingerprint, or global media
-similarity searches. Those checks remain future work. Human rights review is still
-required before publication.
+## Audio-mixing profile
+
+The audio mixer also fails closed. Every configured input stem must have exactly
+one entry in the profile's `assets` array: narration, optional background music,
+and every sound effect. Audio profile paths and rights-record paths are resolved
+from the repository root (absolute paths are also accepted).
+
+Example:
+
+```json
+{
+  "narration": "assets/audio/narration.wav",
+  "music": "assets/audio/music.wav",
+  "sound_effects": [
+    {"file": "assets/audio/door.wav", "start": 4, "duration": 2}
+  ],
+  "assets": [
+    {
+      "path": "assets/audio/narration.wav",
+      "media_type": "audio",
+      "rights_basis": "original",
+      "creator": "Production team",
+      "creation_method": "Recorded and produced for this episode"
+    },
+    {
+      "path": "assets/audio/music.wav",
+      "media_type": "audio",
+      "rights_basis": "licensed",
+      "creator": "Composer or rights holder",
+      "license_name": "Exact licence name",
+      "license_url": "https://provider.example/licence"
+    },
+    {
+      "path": "assets/audio/door.wav",
+      "media_type": "audio",
+      "rights_basis": "original",
+      "creator": "Production team",
+      "creation_method": "Created specifically for this episode"
+    }
+  ]
+}
+```
+
+If a stem has no record, has invalid metadata, or is listed more than once,
+mixing stops before FFmpeg is invoked. Do not copy this example's claims into a
+real production unless they accurately describe the asset and its rights.
+
+The gates validate declared metadata and file-to-record coverage. They do not
+independently verify authorship, licence terms, public-domain status, model or
+voice-provider terms, copyright ownership, or global uniqueness. They also do
+not perform reverse-image, audio-fingerprint, or global media similarity
+searches. Human rights review remains necessary before publication.
