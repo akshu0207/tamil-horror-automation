@@ -35,7 +35,8 @@ and memory are built around them.
 - Generate original, lightweight 2D SVG environment and character concept assets locally from the episode and character descriptions, then register their declared provenance automatically.
 - Create lightweight animated SVG character assets with procedural idle breathing/bobbing, waving, and selectable facial expressions, with optional provenance registration.
 - Export deterministic, numbered static SVG frame sequences from those motion presets.
-- Rasterise the project's procedural character frames to transparent PNG with Pillow and composite them over environment artwork, producing silent H.264 MP4 scene clips with FFmpeg; no native Cairo library is required.
+- Retain the SVG/Pillow character renderer only as a deprecated prototype; it is not the production animation path.
+- Provide a Blender-first, headless 3D render backend with conservative thread limits, PNG-sequence output, timeouts, and frame validation. Blender remains an optional external application.
 - Coordinate concept, screenplay, narrative review, scene direction, blueprint creation, optional local visual asset production, and final asset-readiness auditing through one fail-closed production orchestrator.
 - Run automated tests with pytest.
 
@@ -86,7 +87,8 @@ The Director implementation lives in `modules/director/`:
 - `asset_manager.py` — local SQLite asset registry, file checks, reuse lookup, rejection tracking, and blueprint readiness audit.
 - `visual_asset_engine.py` and `visual_engine/svg_provider.py` — dependency-free procedural SVG concept-art generation for environments and character portraits, with automatic local asset registration.
 - `animation_engine.py` — creates animated SVG character assets and deterministic static frame sequences.
-- `video_engine/animation_video.py` — optional SVG-to-PNG rasterisation, standalone character MP4 rendering, and transparent character-over-background scene compositing; install `requirements-animation.txt` only when needed.
+- `video_engine/blender_backend.py` — optional Blender background-render adapter for bounded PNG frame sequences; Blender is installed separately and is not a Python dependency.
+- `video_engine/animation_video.py` — legacy SVG/Pillow animation prototype, retained temporarily for comparison and regression tests.
 - `orchestrator.py` — end-to-end planning and optional visual-production coordination, stage reports, and explicit production stop/wait statuses.
 - `cli.py` — Director command-line entry point.
 - `tests/` — automated tests for Director, provider adapters, and screenplay structure.
@@ -100,7 +102,8 @@ project stories; neither can prove that an idea has never appeared anywhere in t
 world. Human review remains required.
 
 See [the Director architecture document](docs/director-architecture.md) for the
-planned agent workflow, boundaries, and next milestones. See the [media rights and
+creative workflow and [the 3D video-engine architecture](docs/3d-video-engine-architecture.md)
+for the Blender-first production redesign. See the [media rights and
 provenance guide](docs/media-rights-provenance.md) for the required manifest records.
 
 ## Cost and privacy principles
@@ -191,7 +194,6 @@ python -m pytest -q tests
   inference backend.
 - The originality checker is a text-similarity heuristic, not proof of legal or
   creative uniqueness.
-- The current renderer uses supplied still images; it does not create moving,
-  expressive or lip-synced characters.
+- The legacy still-image renderer remains available. The Blender backend is an early rendering adapter only; it does not yet create rigged characters, believable acting, or lip-synced scenes.
 - Review generated stories, voices, visuals, audio, and asset licences before
   publishing. Automated publishing will be added only behind explicit safeguards.
