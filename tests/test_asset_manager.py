@@ -97,3 +97,14 @@ def test_unknown_rejection_raises_key_error(tmp_path):
     manager = AssetProductionManager(tmp_path / "assets.sqlite3")
     with pytest.raises(KeyError):
         manager.reject("unknown", "Rejected")
+
+
+
+def test_audit_rejects_registered_asset_with_wrong_type(tmp_path):
+    file = tmp_path / "scene.png"
+    file.write_bytes(b"image")
+    manager = AssetProductionManager(tmp_path / "assets.sqlite3")
+    manager.register("scene-1", "character_visual", file, rights(file))
+    report = manager.audit(blueprint("scene-1"), base=tmp_path)
+    assert not report["ready"]
+    assert report["invalid_rights"] == ["scene-1"]
