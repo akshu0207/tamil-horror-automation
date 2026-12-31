@@ -13,6 +13,6 @@ def test_duration_parser_rejects_invalid_iso_duration():
 
 
 def test_video_format_classification_uses_sixty_second_boundary():
-    assert classify_format("PT60S") == "short"
-    assert classify_format("PT61S") == "long"
-    assert classify_format("PT2M") == "long"
+    assert classify_format("PT60S") == "short_candidate"
+    assert classify_format("PT180S") == "short_candidate"\n    assert classify_format("PT181S") == "long_candidate"
+    assert classify_format("PT2M") == "short_candidate"\n    assert classify_format("unknown") == "unknown"
