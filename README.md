@@ -19,22 +19,55 @@ and memory are built around them.
 - Store Director episode concepts and reusable character blueprints in local SQLite.
 - Select the least recently used genre from horror, mystery, comedy, fantasy,
   science fiction, drama, romance, and adventure.
+- Generate open-ended Tamil-first episode pitches through an optional local Ollama model.
+- Keep an offline catalogue provider for deterministic smoke tests.
 - Run automated tests with pytest.
 
-**Important:** The new offline concept provider is a small deterministic development
-catalogue. It is not an LLM and does not yet provide open-ended AI creativity. The
-`CreativeProvider` interface is the integration point for a future local or hosted
-model. AI image generation, character animation, lip-sync, full screenplay direction,
-and automatic YouTube publishing are not yet implemented.
+## Run the Director
+
+Offline smoke test (no model required):
+
+```powershell
+python -m modules.director
+```
+
+For open-ended local generation, install and start [Ollama](https://ollama.com/),
+then pull a small model. The default configured model is Qwen 2.5 3B:
+
+```powershell
+ollama pull qwen2.5:3b
+python -m modules.director --provider ollama
+```
+
+You can select another model or local server URL:
+
+```powershell
+python -m modules.director --provider ollama --model qwen2.5:3b
+```
+
+Ollama runs on the user's machine. This adapter uses Python's standard library,
+does not require a hosted API key, and does not make paid cloud calls. Model
+downloads use disk space and local generation uses RAM/CPU; a 3B quantized model
+is the suggested starting point for modest hardware. The offline provider remains
+the default so existing workflows do not unexpectedly start model downloads or
+consume local resources.
 
 ## Director foundation
 
-The first Director implementation lives in `modules/director/`:
+The Director implementation lives in `modules/director/`:
 
 - `models.py` — typed episode pitches and character blueprints.
 - `memory.py` — local SQLite persistence for episode history and character identity.
-- `core.py` — genre selection, creative-provider contract, and orchestration.
-- `tests/test_director_core.py` — core behaviour and persistence tests.
+- `core.py` — genre selection, provider contract, and orchestration.
+- `ollama_provider.py` — optional local Ollama adapter with structured JSON output.
+- `cli.py` — offline/local-model command-line entry point.
+- `tests/test_director_core.py` and `tests/test_ollama_provider.py` — automated tests.
+
+The local model adapter currently generates episode concepts and character
+blueprints. Screenplay expansion, persistent fictional-world continuity, visual
+generation, character animation, lip-sync, and automatic YouTube publishing are
+not yet implemented. A generated concept is a creative draft, not a verified
+originality or publication approval.
 
 See [the Director architecture document](docs/director-architecture.md) for the
 planned agent workflow, boundaries, and next milestones.
@@ -42,7 +75,7 @@ planned agent workflow, boundaries, and next milestones.
 ## Cost and privacy principles
 
 - Local-first development and SQLite storage.
-- No cloud database or paid API is introduced by the Director foundation.
+- No cloud database or paid API is introduced by the Director.
 - External model and media-generation providers must be explicitly configured.
 - No silent paid calls or automatic publishing.
 - Keep generated videos and local databases out of Git; preserve source code,
