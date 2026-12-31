@@ -27,6 +27,7 @@ and memory are built around them.
 - Keep deterministic offline providers for development and automated tests; these are scaffolds, not AI-quality creative generation.
 - Store fictional worlds, stable character identities, relationships, and explicitly approved continuity events in local SQLite; non-canonical proposals are excluded from story context.
 - Pass approved world canon into screenplay-provider requests so hosted screenplay generation can preserve established identities, relationships, world rules, and events.
+- Validate screenplay metadata, scene numbering, dialogue speakers, and registered character identity before returning a screenplay; reject invalid output.
 - Run automated tests with pytest.
 
 ## Run the Director
@@ -69,12 +70,13 @@ The Director implementation lives in `modules/director/`:
 - `originality.py` — internal archive similarity gate; not global copyright clearance.
 - `rights_gate.py` — fail-closed provenance metadata validation for production media.
 - `screenplay.py` and `screenplay_engine.py` — typed screenplay artefacts and provider-driven expansion.
+- `screenplay_validator.py` — deterministic structural and registered-character validation gate.
 - `cli.py` — Director command-line entry point.
 - `tests/` — automated tests for Director, provider adapters, and screenplay structure.
 
 The optional local and hosted adapters can generate episode concepts and character
 blueprints. The hosted adapter can also expand a pitch into a structured screenplay.
-The default screenplay layer remains a deterministic offline scaffold. Persistent fictional-world continuity and canon storage are implemented as a provider-independent SQLite foundation and can now be injected into screenplay generation. The hosted screenplay adapter receives this context and is prompted to preserve it; the offline scaffold accepts the context contract but does not perform creative canon reasoning. Visual generation, character animation, lip-sync, and automatic YouTube publishing are not yet implemented. A generated concept is a
+The default screenplay layer remains a deterministic offline scaffold. Persistent fictional-world continuity and canon storage are implemented as a provider-independent SQLite foundation and can now be injected into screenplay generation. The hosted screenplay adapter receives this context and is prompted to preserve it; the offline scaffold accepts the context contract but does not perform creative canon reasoning. Every generated screenplay now passes a deterministic validation gate for metadata, scene numbering, declared dialogue speakers, and registered character identity. This gate does not yet prove that free-text plot or dialogue is semantically consistent with every world rule; deeper narrative review remains a separate future stage. Visual generation, character animation, lip-sync, and automatic YouTube publishing are not yet implemented. A generated concept is a
 creative draft, not verified global originality or legal clearance. Prompts prohibit
 imitation and an internal text-similarity gate catches close collisions with archived
 project stories; neither can prove that an idea has never appeared anywhere in the
