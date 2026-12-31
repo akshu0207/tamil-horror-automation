@@ -141,7 +141,7 @@ def diagnose_video(
 
         if not diagnostics and status == "analysed":
             notes.append("No configured metric is materially below the supplied baseline.")
-    if current.format.lower() == "short" and current.impressions is None:
+    if current.format.lower().startswith("short") and current.impressions is None:
         notes.append("Shorts feed exposure is not represented by standard thumbnail impressions; do not diagnose it as low CTR.")
     if current.days_since_publish is not None and current.days_since_publish < 3:
         notes.append("Early performance is provisional; allow analytics processing time before judging the video.")
