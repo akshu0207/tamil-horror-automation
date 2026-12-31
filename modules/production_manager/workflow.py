@@ -54,6 +54,12 @@ class ReleaseWorkflow:
             raise ValueError("Short titles cannot be blank.")
         if not episode_key.strip() or not title.strip():
             raise ValueError("episode_key and title are required.")
+        estimates = tuple(shot_estimates)
+        for item in estimates:
+            if len(item) != 3 or not str(item[0]).strip() or not str(item[1]).strip():
+                raise ValueError("Each shot estimate needs a key, description and credit estimate.")
+            if not isinstance(item[2], int) or item[2] < 0:
+                raise ValueError("Shot credit estimates must be non-negative integers.")
 
         footage_group = f"{episode_key}-shared-footage"
         episode_id = self.store.create_episode(episode_key, title)
@@ -78,7 +84,7 @@ class ReleaseWorkflow:
             compilation_key, "compilation", compilation_name, compilation_date.isoformat()
         ))
 
-        for shot_key, description, estimated_credits in shot_estimates:
+        for shot_key, description, estimated_credits in estimates:
             self.store.add_shot(episode_id, shot_key, description, estimated_credits)
 
         return WeeklyRelease(
