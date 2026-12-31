@@ -45,6 +45,70 @@ class ProceduralSVGProvider:
 <text x="48" y="650" fill="{light}" font-family="sans-serif" font-size="24" opacity=".8">{safe_title}</text>
 <desc>{safe_description}</desc></svg>"""
 
+    def create_animated_character(
+        self,
+        name: str,
+        visual_identity: str,
+        *,
+        expression: str = "curious",
+        motion: str = "idle",
+    ) -> str:
+        """Return a self-animating SVG character using lightweight SVG SMIL.
+
+        Animation is supported by modern SVG viewers/browsers. It is not an MP4
+        and must be rasterised frame-by-frame by a later video-rendering stage.
+        """
+        if not name.strip() or not visual_identity.strip():
+            raise ValueError("Character name and visual identity are required.")
+        expressions = {"curious", "happy", "afraid", "sad", "neutral"}
+        motions = {"idle", "wave", "surprised"}
+        if expression not in expressions:
+            raise ValueError(f"Unsupported expression: {expression}")
+        if motion not in motions:
+            raise ValueError(f"Unsupported motion: {motion}")
+        background, accent, light = self._palette(name + visual_identity)
+        safe_name = escape(name)
+        safe_identity = escape(visual_identity[:180])
+        digest = sha256((name + visual_identity).encode("utf-8")).digest()
+        hair = "#171923" if digest[0] % 2 else "#34251f"
+        eye_gap = 12 + digest[1] % 9
+        mouth = {
+            "curious": "M285 405 Q320 425 355 405",
+            "happy": "M280 398 Q320 455 360 398",
+            "afraid": "M292 420 Q320 380 348 420",
+            "sad": "M280 425 Q320 390 360 425",
+            "neutral": "M290 410 L350 410",
+        }[expression]
+        arm_animation = (
+            '<animateTransform attributeName="transform" type="rotate" '
+            'values="0 430 535;-24 430 535;0 430 535" dur="1.4s" repeatCount="indefinite"/>'
+            if motion == "wave" else
+            '<animateTransform attributeName="transform" type="rotate" '
+            'values="0 430 535;5 430 535;0 430 535" dur="2.8s" repeatCount="indefinite"/>'
+        )
+        bob = "0;-7;0" if motion != "surprised" else "0;-22;0"
+        return f"""<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="800" viewBox="0 0 640 800">
+<title>{safe_name} — animated character concept</title><desc>{safe_identity}</desc>
+<defs><linearGradient id="back" x2="1" y2="1"><stop stop-color="{background}"/><stop offset="1" stop-color="#39495a"/></linearGradient></defs>
+<rect width="640" height="800" fill="url(#back)"/>
+<circle cx="320" cy="275" r="190" fill="{accent}" opacity=".16"/>
+<g>
+<animateTransform attributeName="transform" type="translate" values="0 0;0 {bob};0 0" dur="2.4s" repeatCount="indefinite"/>
+<path d="M105 800 Q120 535 245 500 L395 500 Q520 535 535 800Z" fill="{accent}"/>
+<path d="M245 490 L245 560 L320 625 L395 560 L395 490Z" fill="{light}" opacity=".85"/>
+<g transform="translate(0 0)">
+<ellipse cx="320" cy="330" rx="130" ry="165" fill="#a9785d"/>
+<path d="M190 320 Q165 120 320 125 Q475 120 450 330 Q420 220 365 210 Q285 260 190 235Z" fill="{hair}"/>
+<path d="M205 330 Q190 250 220 205 Q195 350 215 390Z M435 330 Q450 250 420 205 Q445 350 425 390Z" fill="{hair}"/>
+<g fill="#201b1b"><ellipse cx="{320-eye_gap*2}" cy="335" rx="12" ry="8"/><ellipse cx="{320+eye_gap*2}" cy="335" rx="12" ry="8"/></g>
+<path d="{mouth}" fill="none" stroke="#512e2c" stroke-width="7" stroke-linecap="round"/>
+<path d="M250 540 L320 625 L390 540" fill="none" stroke="{light}" stroke-width="8" opacity=".7"/>
+</g>
+<g transform="translate(0 0)"><path d="M420 540 Q485 560 475 650" fill="none" stroke="{accent}" stroke-width="48" stroke-linecap="round">{arm_animation}</path></g>
+</g>
+<text x="32" y="748" fill="{light}" font-family="sans-serif" font-size="30">{safe_name}</text>
+</svg>"""
+
     def create_character(self, name: str, visual_identity: str) -> str:
         """Return a stylised, original character concept portrait."""
         if not name.strip() or not visual_identity.strip():
