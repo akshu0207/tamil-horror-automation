@@ -75,6 +75,15 @@ bounded to control API quota. Increase limits only after checking current
 Google quota costs and channel size.
 
 
+
+## YouTube metadata drafts
+
+The dashboard can draft a title, description, relevant hashtags, tags, thumbnail
+brief and pinned-comment suggestion from creator-supplied episode facts. It
+does not scrape trends or promise reach. Keep hashtags relevant to the actual
+story; they are descriptive metadata, not a distribution guarantee. All
+metadata and pinned comments remain drafts for human review.
+
 ## Optional daily sync on Windows
 
 First complete one manual sync so Google OAuth consent and the local refresh token
