@@ -1,0 +1,211 @@
+"""Read-only YouTube Data and Analytics API adapter.
+
+OAuth credentials and tokens are local-only. This adapter intentionally exposes
+no upload, delete, moderation, or comment-reply methods.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+
+YOUTUBE_READONLY_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
+ANALYTICS_READONLY_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly"
+DEFAULT_SCOPES = (YOUTUBE_READONLY_SCOPE, ANALYTICS_READONLY_SCOPE)
+
+
+@dataclass(frozen=True)
+class YouTubeVideo:
+    video_id: str
+    title: str
+    published_at: str
+    description: str = ""
+    privacy_status: str = "public"
+
+
+@dataclass(frozen=True)
+class YouTubeComment:
+    comment_id: str
+    video_id: str
+    author: str
+    text: str
+    published_at: str
+    like_count: int = 0
+    parent_id: str | None = None
+
+
+def build_readonly_services(
+    client_secrets_file: str | Path,
+    token_file: str | Path,
+    *,
+    scopes: tuple[str, ...] = DEFAULT_SCOPES,
+) -> tuple[Any, Any]:
+    """Run desktop OAuth once, cache token locally, and build read-only APIs."""
+    try:
+        from google.auth.transport.requests import Request
+        from google.oauth2.credentials import Credentials
+        from google_auth_oauthlib.flow import InstalledAppFlow
+        from googleapiclient.discovery import build
+    except ImportError as exc:
+        raise RuntimeError(
+            "Install the optional YouTube dependencies from requirements-youtube.txt."
+        ) from exc
+
+    secrets_path = Path(client_secrets_file)
+    token_path = Path(token_file)
+    if not secrets_path.is_file():
+        raise FileNotFoundError(f"Google OAuth client file not found: {secrets_path}")
+
+    credentials = None
+    if token_path.is_file():
+        credentials = Credentials.from_authorized_user_file(str(token_path), list(scopes))
+    if credentials and credentials.expired and credentials.refresh_token:
+        credentials.refresh(Request())
+    if not credentials or not credentials.valid:
+        flow = InstalledAppFlow.from_client_secrets_file(str(secrets_path), list(scopes))
+        credentials = flow.run_local_server(port=0, access_type="offline", prompt="consent")
+    token_path.parent.mkdir(parents=True, exist_ok=True)
+    token_path.write_text(credentials.to_json(), encoding="utf-8")
+    try:
+        token_path.chmod(0o600)
+    except OSError:
+        pass
+
+    youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
+    analytics = build("youtubeAnalytics", "v2", credentials=credentials, cache_discovery=False)
+    return youtube, analytics
+
+
+def get_authenticated_channel(youtube: Any) -> dict[str, str]:
+    response = youtube.channels().list(
+        part="id,snippet,contentDetails", mine=True, maxResults=1
+    ).execute()
+    items = response.get("items", [])
+    if not items:
+        raise RuntimeError("No YouTube channel was returned for the authenticated Google account.")
+    channel = items[0]
+    return {
+        "channel_id": channel["id"],
+        "title": channel.get("snippet", {}).get("title", ""),
+        "uploads_playlist_id": channel.get("contentDetails", {}).get(
+            "relatedPlaylists", {}
+        ).get("uploads", ""),
+    }
+
+
+def list_channel_videos(youtube: Any, uploads_playlist_id: str) -> list[YouTubeVideo]:
+    videos: list[YouTubeVideo] = []
+    page_token = None
+    while True:
+        response = youtube.playlistItems().list(
+            part="snippet,contentDetails", playlistId=uploads_playlist_id,
+            maxResults=50, pageToken=page_token,
+        ).execute()
+        for item in response.get("items", []):
+            snippet = item.get("snippet", {})
+            details = item.get("contentDetails", {})
+            video_id = details.get("videoId") or snippet.get("resourceId", {}).get("videoId")
+            if video_id:
+                videos.append(YouTubeVideo(
+                    video_id=video_id,
+                    title=snippet.get("title", ""),
+                    published_at=details.get("videoPublishedAt", snippet.get("publishedAt", "")),
+                    description=snippet.get("description", ""),
+                ))
+        page_token = response.get("nextPageToken")
+        if not page_token:
+            break
+    return videos
+
+
+def list_video_comments(youtube: Any, video_id: str) -> list[YouTubeComment]:
+    """Retrieve every public top-level comment and all available direct replies."""
+    comments: list[YouTubeComment] = []
+    page_token = None
+    while True:
+        response = youtube.commentThreads().list(
+            part="snippet,replies", videoId=video_id, textFormat="plainText",
+            maxResults=100, pageToken=page_token, order="time",
+        ).execute()
+        for thread in response.get("items", []):
+            snippet = thread.get("snippet", {})
+            top = snippet.get("topLevelComment", {})
+            top_snippet = top.get("snippet", {})
+            top_id = top.get("id", "")
+            comments.append(YouTubeComment(
+                comment_id=top_id, video_id=video_id,
+                author=top_snippet.get("authorDisplayName", ""),
+                text=top_snippet.get("textOriginal", top_snippet.get("textDisplay", "")),
+                published_at=top_snippet.get("publishedAt", ""),
+                like_count=top_snippet.get("likeCount", 0),
+            ))
+            embedded = thread.get("replies", {}).get("comments", [])
+            for reply in embedded:
+                rs = reply.get("snippet", {})
+                comments.append(YouTubeComment(
+                    comment_id=reply.get("id", ""), video_id=video_id,
+                    author=rs.get("authorDisplayName", ""),
+                    text=rs.get("textOriginal", rs.get("textDisplay", "")),
+                    published_at=rs.get("publishedAt", ""),
+                    like_count=rs.get("likeCount", 0), parent_id=top_id,
+                ))
+            if snippet.get("totalReplyCount", 0) > len(embedded) and top_id:
+                reply_token = None
+                while True:
+                    replies = youtube.comments().list(
+                        part="snippet", parentId=top_id, textFormat="plainText",
+                        maxResults=100, pageToken=reply_token,
+                    ).execute()
+                    for reply in replies.get("items", []):
+                        rs = reply.get("snippet", {})
+                        # Avoid duplicate replies already embedded in the thread.
+                        if any(c.comment_id == reply.get("id") for c in comments):
+                            continue
+                        comments.append(YouTubeComment(
+                            comment_id=reply.get("id", ""), video_id=video_id,
+                            author=rs.get("authorDisplayName", ""),
+                            text=rs.get("textOriginal", rs.get("textDisplay", "")),
+                            published_at=rs.get("publishedAt", ""),
+                            like_count=rs.get("likeCount", 0), parent_id=top_id,
+                        ))
+                    reply_token = replies.get("nextPageToken")
+                    if not reply_token:
+                        break
+        page_token = response.get("nextPageToken")
+        if not page_token:
+            break
+    return comments
+
+
+def get_video_analytics(
+    analytics: Any,
+    video_id: str,
+    start_date: str,
+    end_date: str,
+) -> dict[str, Any]:
+    """Return supported channel-owner metrics for one video and date window."""
+    response = analytics.reports().query(
+        ids="channel==MINE",
+        startDate=start_date,
+        endDate=end_date,
+        dimensions="video",
+        filters=f"video=={video_id}",
+        metrics=(
+            "views,engagedViews,estimatedMinutesWatched,averageViewDuration,"
+            "averageViewPercentage,likes,comments,shares,subscribersGained,subscribersLost"
+        ),
+    ).execute()
+    return {
+        "column_headers": response.get("columnHeaders", []),
+        "rows": response.get("rows", []),
+        "start_date": start_date,
+        "end_date": end_date,
+        "video_id": video_id,
+        "retrieved_at": response.get("kind", "youtubeAnalytics#resultTable"),
+        "source": "YouTube Analytics API",
+    }
+
+
+def comments_to_dict(comments: list[YouTubeComment]) -> list[dict[str, Any]]:
+    return [asdict(comment) for comment in comments]
