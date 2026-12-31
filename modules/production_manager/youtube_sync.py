@@ -175,6 +175,7 @@ class YouTubeSyncService:
         end = date.fromisoformat(end_date)
         if start > end:
             raise ValueError("start_date must be on or before end_date.")
+
         started = datetime.now(timezone.utc).isoformat()
         channel = get_authenticated_channel(self.youtube)
         videos = list_channel_videos(self.youtube, channel["uploads_playlist_id"])[:video_limit]
@@ -182,9 +183,13 @@ class YouTubeSyncService:
         stats_by_id = {item["video_id"]: item for item in public_stats}
         warnings: list[str] = []
         comment_total = 0
-        reports: list[dict[str, Any]] = []
         comment_reports: dict[str, dict[str, Any]] = {}
+        metric_records: dict[str, dict[str, Any]] = {}
+        video_records: dict[str, dict[str, Any]] = {}
 
+        # First collect and persist every video and metric row. The second pass
+        # then builds peer baselines from the full same-run cohort, not just
+        # whichever videos happened to be visited earlier in playlist order.
         for index, video in enumerate(videos):
             stats = stats_by_id.get(video.video_id, {})
             fmt = classify_format(stats.get("duration", ""))
@@ -193,7 +198,9 @@ class YouTubeSyncService:
                 "published_at": video.published_at, "duration": stats.get("duration", ""),
                 "format": fmt, "privacy_status": stats.get("privacy_status", ""),
             }
+            video_records[video.video_id] = video_record
             self.store.save_video(video_record)
+
             try:
                 report = get_video_analytics(self.analytics, video.video_id, start_date, end_date)
                 values = _metric_row(report)
@@ -211,33 +218,8 @@ class YouTubeSyncService:
                     "source": "YouTube Analytics API",
                     "start_date": start_date, "end_date": end_date,
                 }
+                metric_records[video.video_id] = analytics_metrics
                 self.store.save_metrics(video.video_id, start_date, end_date, analytics_metrics)
-                peer = [x for x in self.store.load_peer_metrics(video.video_id, start_date, end_date)
-                        if x.get("format") == fmt and x.get("average_view_percentage") is not None]
-                baseline = None
-                if len(peer) >= 3:
-                    baseline = VideoMetrics(
-                        video_id="format-matched-channel-median", format=fmt,
-                        views=int(median([x.get("views") or 0 for x in peer])),
-                        average_view_percentage=float(median([x["average_view_percentage"] for x in peer])),
-                    )
-                current = VideoMetrics(
-                    video_id=video.video_id, format=fmt,
-                    views=int(analytics_metrics.get("views") or stats.get("view_count", 0)),
-                    engaged_views=analytics_metrics.get("engaged_views"),
-                    average_view_percentage=analytics_metrics.get("average_view_percentage"),
-                    average_view_duration_seconds=analytics_metrics.get("average_view_duration_seconds"),
-                    likes=analytics_metrics.get("likes", stats.get("like_count")),
-                    comments=analytics_metrics.get("comments", stats.get("comment_count")),
-                    shares=analytics_metrics.get("shares"),
-                    subscribers_gained=analytics_metrics.get("subscribers_gained"),
-                )
-                diagnosis = diagnose_video(current, baseline)
-                reports.append({
-                    "video": video_record, "public_statistics": stats,
-                    "analytics": analytics_metrics, "diagnosis": diagnosis.to_dict(),
-                    "baseline_videos": len(peer),
-                })
             except Exception as exc:
                 warnings.append(f"Analytics unavailable for {video.video_id}: {exc}")
 
@@ -246,9 +228,48 @@ class YouTubeSyncService:
                     comments = list_video_comments(self.comments_youtube, video.video_id)
                     self.store.save_comments(comments)
                     comment_total += len(comments)
-                    comment_reports[video.video_id] = summarize_comment_themes(c.text for c in comments)
+                    comment_reports[video.video_id] = summarize_comment_themes(
+                        comment.text for comment in comments
+                    )
                 except Exception as exc:
                     warnings.append(f"Public comments unavailable for {video.video_id}: {exc}")
+
+        reports: list[dict[str, Any]] = []
+        for video in videos:
+            stats = stats_by_id.get(video.video_id, {})
+            video_record = video_records[video.video_id]
+            analytics_metrics = metric_records.get(video.video_id, {})
+            fmt = video_record["format"]
+            peer = [
+                item for item in self.store.load_peer_metrics(video.video_id, start_date, end_date)
+                if item.get("format") == fmt and item.get("average_view_percentage") is not None
+            ]
+            baseline = None
+            if len(peer) >= 3:
+                baseline = VideoMetrics(
+                    video_id="format-matched-channel-median", format=fmt,
+                    views=int(median([item.get("views") or 0 for item in peer])),
+                    average_view_percentage=float(median([
+                        item["average_view_percentage"] for item in peer
+                    ])),
+                )
+            current = VideoMetrics(
+                video_id=video.video_id, format=fmt,
+                views=int(analytics_metrics.get("views") or stats.get("view_count", 0)),
+                engaged_views=analytics_metrics.get("engaged_views"),
+                average_view_percentage=analytics_metrics.get("average_view_percentage"),
+                average_view_duration_seconds=analytics_metrics.get("average_view_duration_seconds"),
+                likes=analytics_metrics.get("likes", stats.get("like_count")),
+                comments=analytics_metrics.get("comments", stats.get("comment_count")),
+                shares=analytics_metrics.get("shares"),
+                subscribers_gained=analytics_metrics.get("subscribers_gained"),
+            )
+            diagnosis = diagnose_video(current, baseline)
+            reports.append({
+                "video": video_record, "public_statistics": stats,
+                "analytics": analytics_metrics or None, "diagnosis": diagnosis.to_dict(),
+                "baseline_videos": len(peer),
+            })
 
         self.store.record_run(channel, started, len(videos), comment_total, warnings)
         return {
@@ -259,6 +280,7 @@ class YouTubeSyncService:
                 "Read-only sync; no uploads, replies, moderation or publishing.",
                 "Impressions and CTR are not populated by this adapter; do not infer thumbnail performance from missing data.",
                 "Analytics may be delayed by YouTube; public counters and owner analytics are distinct sources.",
+                "Duration only suggests a Shorts candidate; aspect ratio must be confirmed before treating a video as a Short.",
                 "Comment themes are keyword heuristics and require human review.",
             ],
         }
