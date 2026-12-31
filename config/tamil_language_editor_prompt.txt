@@ -45,3 +45,12 @@ Concept and visual_beats must remain in English.
 
 If the original Tamil is already natural and correct,
 preserve it rather than changing it unnecessarily.
+
+
+TAMIL TEXT INTEGRITY RULES:
+15. Keep all Tamil dialogue in Unicode Tamil script; never transliterate it into Latin characters.
+16. Never output mojibake such as "à®" or replacement characters such as "�".
+17. Preserve the exact intended meaning, character voice and approved wording.
+18. Use natural spoken Tamil; do not claim grammar is correct unless reviewed.
+19. Do not silently alter an already approved dialogue line.
+20. Return valid UTF-8 JSON with ensure_ascii=false-compatible Tamil text.

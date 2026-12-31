@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from typing import Any
+from modules.director.tamil_integrity import normalize_tamil_text
 from uuid import uuid4
 
 from modules.director.models import EpisodePitch, utc_now
@@ -18,6 +19,8 @@ class DialogueLine:
     def __post_init__(self) -> None:
         if not self.character.strip() or not self.text.strip():
             raise ValueError("Dialogue character and text cannot be empty.")
+        # NFC is canonical Unicode normalization, not translation or rewriting.
+        object.__setattr__(self, "text", normalize_tamil_text(self.text))
 
 
 @dataclass(frozen=True)

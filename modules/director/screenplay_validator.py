@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from modules.director.continuity import ContinuityStore
 from modules.director.models import EpisodePitch
 from modules.director.screenplay import Screenplay
+from modules.director.tamil_integrity import inspect_tamil_text
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,16 @@ class ScreenplayValidator:
             issues.append(ValidationIssue(
                 "no_dialogue", "Screenplay must contain at least one dialogue line."
             ))
+
+        if screenplay.language.casefold() in {"ta", "tamil"}:
+            for scene in screenplay.scenes:
+                for line_index, line in enumerate(scene.dialogue, start=1):
+                    for text_issue in inspect_tamil_text(line.text, require_tamil=True):
+                        issues.append(ValidationIssue(
+                            f"tamil_{text_issue.code}",
+                            f"Scene {scene.number}, dialogue {line_index}: {text_issue.message}",
+                            severity=text_issue.severity,
+                        ))
 
         if world_id is not None:
             if continuity_store is None:
