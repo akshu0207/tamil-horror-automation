@@ -9,6 +9,7 @@ from modules.director.asset_manager import AssetProductionManager
 from modules.director.visual_asset_engine import VisualAssetEngine
 from modules.director.memory import DirectorMemory
 from modules.director.ollama_provider import OllamaCreativeProvider
+from modules.director.api_provider import OpenAICompatibleProvider
 from modules.director.orchestrator import AutonomousProductionOrchestrator
 from modules.director.character_profiles import load_character_profile
 from modules.director.screenplay_engine import OfflineScreenplayProvider, ScreenplayEngine
@@ -17,8 +18,8 @@ from modules.production_manager.store import ProductionStore
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Create and record an AI Director planning run.")
-    parser.add_argument("--provider", choices=("offline", "ollama"), default="offline")
+    parser = argparse.ArgumentParser(description="Autonomously create and record a Tamil-first AI Director planning run.")
+    parser.add_argument("--provider", choices=("offline", "ollama", "api"), default="ollama")
     parser.add_argument("--model", default="qwen2.5:3b")
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     parser.add_argument("--character", default="aathirai")
@@ -28,16 +29,21 @@ def main() -> int:
     args = parser.parse_args()
 
     memory = DirectorMemory(args.memory_database)
-    provider = (
-        OllamaCreativeProvider(model=args.model, base_url=args.ollama_url)
-        if args.provider == "ollama" else OfflineConceptProvider()
-    )
+    if args.provider == "ollama":
+        provider = OllamaCreativeProvider(model=args.model, base_url=args.ollama_url)
+        screenplay_provider = provider
+    elif args.provider == "api":
+        provider = OpenAICompatibleProvider()
+        screenplay_provider = provider
+    else:
+        provider = OfflineConceptProvider()
+        screenplay_provider = OfflineScreenplayProvider()
     profile = load_character_profile(args.character)
     director = DirectorCore(memory, provider)
     asset_manager = AssetProductionManager("data/director_assets.sqlite3")
     visual_engine = VisualAssetEngine(asset_manager=asset_manager)
     orchestrator = AutonomousProductionOrchestrator(
-        director, ScreenplayEngine(OfflineScreenplayProvider()),
+        director, ScreenplayEngine(screenplay_provider),
         lead_character_profile=profile, asset_manager=asset_manager,
         asset_base=".", visual_engine=visual_engine,
         visual_output_directory="output/assets/visuals",

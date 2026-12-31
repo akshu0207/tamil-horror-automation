@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 from modules.director.asset_manager import AssetProductionManager
-from modules.director.character_profiles import CharacterProfile
+from modules.director.character_profiles import CharacterProfile, resolve_character_reference_path
 from modules.director.core import DirectorCore
 from modules.director.creative_studio import build_creative_studio_brief
 from modules.director.direction_engine import SceneDirectionEngine
@@ -252,7 +252,7 @@ class AutonomousProductionOrchestrator:
         if not safe_episode_id:
             raise ValueError("Episode ID cannot be converted into a safe artifact filename.")
         profile = self.lead_character_profile
-        reference_image = profile.visual_reference.get("asset_path")
+        reference_image = resolve_character_reference_path(profile)
         request = AnimationRequest(
             episode_id=episode_id,
             profile=profile,

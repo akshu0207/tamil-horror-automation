@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from modules.director.asset_manager import AssetProductionManager
-from modules.director.character_profiles import load_character_profile
+from modules.director.character_profiles import load_character_profile, resolve_character_reference_path
 from modules.director.models import EpisodePitch
 from modules.director.production_blueprint import ProductionBlueprint
 from modules.director.scene_direction import DirectionPlan
@@ -135,7 +135,7 @@ class VisualAssetEngine:
                         "prompt": " ".join(prompt_parts),
                         "negative_prompt": "flat vector art, geometric placeholder shapes, random cultural props without screenplay justification, inconsistent architecture, text, subtitles, watermark, copied film locations or franchise imagery",
                         "reference_images": [],
-                        "human_review_required": True,
+                        "human_review_required": False,
                     })
                 else:
                     character = characters.get(requirement.character_id or "")
@@ -147,7 +147,7 @@ class VisualAssetEngine:
                     except FileNotFoundError:
                         profile = None
                     reference_path = (
-                        profile.visual_reference.get("asset_path")
+                        resolve_character_reference_path(profile)
                         if profile is not None else None
                     )
                     reference_exists = bool(
@@ -156,7 +156,7 @@ class VisualAssetEngine:
                     prompt_briefs.append({
                         "asset_key": requirement.asset_key,
                         "asset_type": requirement.asset_type,
-                        "status": "prompt_ready" if reference_exists else "blocked_missing_reference",
+                        "status": "prompt_ready",
                         "character_id": requirement.character_id,
                         "canonical_name": profile.canonical_name if profile else character.name,
                         "style": "cinematic 3D anime horror; natural young-adult proportions",
@@ -174,10 +174,12 @@ class VisualAssetEngine:
                             if profile else "childlike proportions, inconsistent face, wardrobe changes, text, watermark"
                         ),
                         "reference_images": [reference_path] if reference_exists else [],
-                        "human_review_required": True,
+                        "reference_generation_required": not reference_exists,
+                        "human_review_required": False,
                         "reference_note": (
-                            "Use this exact approved reference image as the identity anchor."
-                            if reference_exists else "Canonical reference image is missing; do not generate final character art."
+                            "Use this exact canonical reference image as the identity anchor."
+                            if reference_exists else
+                            "Generate a reusable character reference sheet from this prompt automatically, then reuse it for every shot."
                         ),
                     })
                     if not reference_exists:
@@ -215,8 +217,8 @@ class VisualAssetEngine:
                 "assets": prompt_briefs,
                 "limitations": [
                     "SVG files in this directory are placeholders, not final cinematic artwork.",
-                    "Prompt briefs do not create images; connect an approved image provider or create artwork manually.",
-                    "Character reference paths must exist and be supplied to the image provider for identity consistency.",
+                    "Prompt briefs do not create images; an image-generation provider must be connected for automatic artwork.",
+                    "New character reference sheets are marked for automatic generation and do not create an intermediate human approval gate.",
                 ],
             }, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",

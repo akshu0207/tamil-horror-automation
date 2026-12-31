@@ -57,7 +57,7 @@ def test_produces_original_svg_environment_and_character_assets(tmp_path):
     character_brief = next(item for item in brief["assets"] if item["asset_type"] == "character_visual")
     assert character_brief["status"] == "blocked_missing_reference"
     assert character_brief["reference_images"] == []
-    assert "canonical reference image is missing" in character_brief["reference_note"].lower()
+    assert "generate a reusable character reference sheet" in character_brief["reference_note"].lower()
     assert character_brief["aspect_ratio"] == "9:16"
     assert not brief["provider_calls_made"]
 

@@ -60,7 +60,7 @@ def build_creative_studio_brief(
             "dialogue_style": character_profile.language.get("dialogue_style", ""),
             "continuity_instruction": (
                 "Keep identity, visual traits, voice and behaviour consistent. "
-                "Any deliberate change must be reviewed and approved as canon."
+                "Any deliberate change must pass automated continuity checks before becoming canon."
             ),
         }
 
@@ -111,7 +111,7 @@ def build_creative_studio_brief(
         },
         "human_review_required": True,
         "limitations": [
-            "This is an editorial planning brief, not a semantic screenplay rewrite.",
+            "This is an automated editorial planning brief; it does not itself rewrite dialogue.",
             "Tamil script detection is only a character-range check; it does not validate grammar, dialect, naturalness or pronunciation.",
             "Scene roles are suggested review lenses, not proof that the plot structure works.",
             "Character profile data is a continuity reference; it does not automatically update canon.",

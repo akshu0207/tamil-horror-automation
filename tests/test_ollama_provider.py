@@ -77,3 +77,31 @@ def test_ollama_provider_rejects_invalid_model_schema():
             provider.generate_pitch(
                 "drama", avoid_titles=set(), existing_character_names=set()
             )
+
+
+def test_ollama_provider_generates_tamil_screenplay():
+    from modules.director.models import CharacterBlueprint, EpisodePitch
+
+    data = {
+        "hook": "இரவு நேரத்தில் கதவு தானாகத் திறக்கிறது.",
+        "ending": "அந்தக் குரல் மீண்டும் அவள் பெயரைச் சொல்கிறது.",
+        "scenes": [{
+            "heading": "உள். பழைய வீடு - இரவு",
+            "visual_action": "தேவி கதவின் அருகே நின்று கேட்கிறாள்.",
+            "emotional_beat": "ஆர்வம் பயமாக மாறுகிறது.",
+            "camera_direction": "மெதுவான நெருக்கக் காட்சி.",
+            "sound_cues": ["மரக் கதவு சத்தம்"],
+            "dialogue": [{"character": "தேவி", "text": "யார் அங்கே?", "delivery": "கிசுகிசுப்பாக"}],
+        }] * 4,
+    }
+    response = {"message": {"content": json.dumps(data, ensure_ascii=False)}}
+    provider = OllamaCreativeProvider(model="test-model")
+    episode = EpisodePitch(
+        title="இரவு கதவு", genre="horror", logline="ஒரு குரல்", premise="ஒரு பழைய வீடு",
+        characters=[CharacterBlueprint("தேவி", "protagonist", "நீலச் சட்டை")],
+    )
+    with patch("modules.director.ollama_provider.urlopen", return_value=FakeResponse(response)):
+        screenplay = provider.generate_screenplay(episode)
+    assert screenplay.language == "ta"
+    assert len(screenplay.scenes) == 4
+    assert screenplay.scenes[0].dialogue[0].text == "யார் அங்கே?"

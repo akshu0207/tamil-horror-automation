@@ -11,6 +11,24 @@ from modules.director.models import CharacterBlueprint, EpisodePitch
 
 
 DEFAULT_CHARACTER_DIRECTORY = Path(__file__).resolve().parents[2] / "config" / "characters"
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+
+
+def resolve_character_reference_path(profile: "CharacterProfile", repository_root: str | Path | None = None) -> str | None:
+    """Resolve the preferred canonical reference, with a committed Aathirai fallback."""
+    root = Path(repository_root) if repository_root is not None else REPOSITORY_ROOT
+    configured = profile.visual_reference.get("asset_path")
+    candidates = [configured] if configured else []
+    if profile.character_id == "aathirai":
+        candidates.append("assets/characters/aathirai/reference-sheet.jpg")
+    for candidate in candidates:
+        if not candidate:
+            continue
+        path = Path(candidate)
+        resolved = path if path.is_absolute() else root / path
+        if resolved.is_file():
+            return str(candidate).replace("\\\\", "/")
+    return configured
 
 
 @dataclass(frozen=True)

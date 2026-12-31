@@ -86,11 +86,11 @@
     "note": "Approved original Aathirai reference sheet is committed in the repository. Use it as a visual identity guide while preserving the canonical written character bible.",
     "generation_prompt": "Create an original cinematic 3D anime character reference of Aathirai, affectionately called Kichu: a 22-year-old Tamil young woman with natural warm-brown skin, a soft oval face, realistic-scale expressive dark-brown eyes, natural eyebrows, long black hair in a practical braid with a few loose strands, a simple indigo cotton kurta and comfortable leggings, small silver earrings and a tiny copper pendant. Minimal makeup, subtle natural skin texture, human-like proportions, relaxed slightly awkward posture and a genuine mischievous half-smile. Grounded contemporary Tamil small-town sensibility. High-end cinematic 3D animation character design, soft natural lighting, detailed but restrained materials, believable anatomy. Entirely original character design; no resemblance to existing franchises or known characters.",
     "negative_prompt": "oversized eyes, plastic skin, glossy doll appearance, exaggerated anime proportions, heavy makeup, ornate fantasy costume, sexualised styling, generic influencer look, primitive geometric body, copied franchise design, text, watermark",
-    "asset_path": "assets/characters/aathirai/reference-sheet.jpg"
+    "asset_path": "assets/characters/aathirai/approved-master-reference.png"
   },
   "production_status": {
     "character_bible": "approved_initial_direction",
-    "final_reference_image": "committed_reference_sheet",
+    "final_reference_image": "approved_master_reference_local",
     "voice_reference": "pending",
     "animation_provider": "not_locked",
     "location_and_backstory": "pending"

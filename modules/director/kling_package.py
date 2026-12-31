@@ -47,7 +47,7 @@ class KlingPackage:
 
 
 class KlingPackageBuilder:
-    """Prepare a human-reviewed prompt package for manual Kling UI use.
+    """Prepare a ready-to-use prompt package for manual Kling UI generation.
 
     This is deliberately not an API client. It never logs in, submits jobs,
     spends credits, downloads media, or assumes account-specific model settings.
