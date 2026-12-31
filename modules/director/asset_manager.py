@@ -34,8 +34,9 @@ class AssetProductionManager:
                 UPDATE assets SET status='placeholder',
                     notes='Migrated procedural SVG placeholder; replace with final artwork and obtain human approval.'
                 WHERE status='available'
-                  AND media_type_placeholder = 1
-            """.replace("media_type_placeholder = 1", "rights_json LIKE '%image/svg+xml%' AND rights_json LIKE '%AI Director procedural SVG provider%'"))
+                  AND rights_json LIKE '%image/svg+xml%'
+                  AND rights_json LIKE '%AI Director procedural SVG provider%'
+            """)
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path)
