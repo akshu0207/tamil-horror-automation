@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -77,3 +78,13 @@ def test_profile_application_replaces_only_episode_lead(tmp_path):
     assert bound.characters[0].name == "ஆதிரை"
     assert bound.characters[1] == supporting
     assert episode.characters[0].name == "Temporary Lead"
+
+def test_aathirai_reference_image_is_committed_and_registered():
+    profile = load_character_profile("aathirai")
+    asset_path = profile.visual_reference["asset_path"]
+    repository_root = Path(__file__).resolve().parents[1]
+
+    assert asset_path == "assets/characters/aathirai/reference-sheet.jpg"
+    assert (repository_root / asset_path).is_file()
+    assert profile.production_status["final_reference_image"] == "committed_reference_sheet"
+
