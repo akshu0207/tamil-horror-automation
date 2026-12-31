@@ -354,3 +354,22 @@ Use `write_srt(cues, path)` with explicitly reviewed start/end timings to create
 ### Serialised weekly release manager
 
 `modules/production_manager/release_manager.py` builds a six-piece editorial release package from the saved weekly calendar: five weekday Shorts with ordered story beats, then a weekend compilation assembled from the same source-footage group. It requires an explicit weekend cliffhanger and next-week teaser, validates the shared footage group and release ordering, and can link consecutive weekly packages for continuity review. The package is a local JSON plan only; it does not edit media, upload, schedule or publish. Human review remains required to confirm that the next week's opening pays off the prior cliffhanger.
+
+
+### Local automation scheduler
+
+The standard-library SQLite scheduler persists jobs and run history, claims due work under a short database transaction, runs registered handlers outside the lock, retries failures with capped exponential backoff, recovers expired worker leases, and writes JSONL audit logs. Only registered task names can execute. The built-in `director_plan` handler runs the local Director CLI (offline by default); it does not call Kling, spend credits, upload or publish.
+
+Examples (PowerShell):
+
+```powershell
+# Add a recurring local planning run (every 24 hours)
+python -m modules.production_manager.automation_cli add-director-plan --job-key daily-plan --interval-seconds 86400
+# Inspect jobs and run anything due
+python -m modules.production_manager.automation_cli list
+python -m modules.production_manager.automation_cli run-due
+# Optional foreground worker; Ctrl+C stops it
+python -m modules.production_manager.automation_cli daemon --poll-seconds 30
+```
+
+The daemon is a foreground process, not a Windows service. For unattended execution, use Windows Task Scheduler to invoke `run-due` at the desired interval, or configure a supervised process yourself. Keep provider generation and YouTube publishing behind separate explicit approval workflows.
