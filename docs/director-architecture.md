@@ -252,3 +252,39 @@ verification. Procedural generation cannot guarantee global uniqueness. The
 artwork is not yet animated, lip-synced, or automatically rendered into a final
 film. A later milestone must add richer visual generation and a motion/animation
 backend while preserving the same provenance gate.
+
+
+## Orchestrator integration for local visual production
+
+The orchestrator accepts an optional `VisualAssetEngine`. When supplied, it runs
+visual production immediately after the blueprint is created and before the final
+asset audit. The resulting report is included in `ProductionRun` and its
+serialised dictionary. The asset manager then audits the generated visuals along
+with all other blueprint requirements. Missing dialogue voice and sound assets
+remain visible and keep the run in `awaiting_assets`.
+
+Example:
+
+```python
+from modules.director.asset_manager import AssetProductionManager
+from modules.director.visual_asset_engine import VisualAssetEngine
+
+assets = AssetProductionManager()
+visuals = VisualAssetEngine(asset_manager=assets)
+orchestrator = AutonomousProductionOrchestrator(
+    director,
+    screenplay_engine,
+    asset_manager=assets,
+    visual_engine=visuals,
+    visual_output_directory="output/assets/visuals",
+)
+run = orchestrator.run()
+print(run.status)
+print(run.to_dict()["visual_report"])
+```
+
+Visual production is opt-in at orchestrator construction so existing planning
+workflows do not unexpectedly write files. The SVG provider generates concept
+art only; it does not animate or render a film. A partial visual failure is
+reported in the visual stage and the subsequent audit continues to identify
+missing required files.
