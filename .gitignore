@@ -17,6 +17,9 @@ env/
 
 # Generated output (keep tracked sample assets and source stories)
 data/*.sqlite3
+data/*.db
+data/*.db-shm
+data/*.db-wal
 data/*.sqlite3-shm
 data/*.sqlite3-wal
 output/videos/
