@@ -32,3 +32,9 @@ Thumbs.db
 
 # Local archives
 horror_automation.zip
+
+# YouTube OAuth credentials (never commit account tokens or client secrets)
+secrets/youtube-client-secret*.json
+data/youtube-token*.json
+token.json
+client_secret*.json
