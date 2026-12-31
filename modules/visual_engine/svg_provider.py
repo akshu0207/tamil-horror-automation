@@ -52,6 +52,7 @@ class ProceduralSVGProvider:
         *,
         expression: str = "curious",
         motion: str = "idle",
+        transparent_background: bool = False,
     ) -> str:
         """Return a self-animating SVG character using lightweight SVG SMIL.
 
@@ -87,11 +88,14 @@ class ProceduralSVGProvider:
             'values="0 430 535;5 430 535;0 430 535" dur="2.8s" repeatCount="indefinite"/>'
         )
         bob = "0;-7;0" if motion != "surprised" else "0;-22;0"
+        backdrop = "" if transparent_background else (
+            f'<rect width="640" height="800" fill="url(#back)"/>'
+            f'<circle cx="320" cy="275" r="190" fill="{accent}" opacity=".16"/>'
+        )
         return f"""<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="800" viewBox="0 0 640 800">
 <title>{safe_name} — animated character concept</title><desc>{safe_identity}</desc>
 <defs><linearGradient id="back" x2="1" y2="1"><stop stop-color="{background}"/><stop offset="1" stop-color="#39495a"/></linearGradient></defs>
-<rect width="640" height="800" fill="url(#back)"/>
-<circle cx="320" cy="275" r="190" fill="{accent}" opacity=".16"/>
+{backdrop}
 <g>
 <animateTransform attributeName="transform" type="translate" values="0 0;0 {bob};0 0" dur="2.4s" repeatCount="indefinite"/>
 <path d="M105 800 Q120 535 245 500 L395 500 Q520 535 535 800Z" fill="{accent}"/>
@@ -118,6 +122,7 @@ class ProceduralSVGProvider:
         frame_count: int,
         expression: str = "curious",
         motion: str = "idle",
+        transparent_background: bool = False,
     ) -> str:
         """Return one deterministic, static SVG frame from a procedural motion cycle."""
         import math
@@ -126,7 +131,8 @@ class ProceduralSVGProvider:
         if frame_count < 2 or not 0 <= frame_index < frame_count:
             raise ValueError("Frame index must be within a sequence of at least two frames.")
         svg = self.create_animated_character(
-            name, visual_identity, expression=expression, motion=motion
+            name, visual_identity, expression=expression, motion=motion,
+            transparent_background=transparent_background,
         )
         phase = 2 * math.pi * frame_index / frame_count
         bob = -7 * math.sin(phase) if motion != "surprised" else -22 * math.sin(phase)
