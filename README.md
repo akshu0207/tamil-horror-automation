@@ -19,7 +19,7 @@ and memory are built around them.
 - Store Director episode concepts and reusable character blueprints in local SQLite.
 - Select the least recently used genre from horror, mystery, comedy, fantasy,
   science fiction, drama, romance, and adventure.
-- Generate episode pitches through a replaceable creative-provider interface.
+- Generate episode pitches through a replaceable creative-provider interface.\n- Apply originality-first generation rules and compare new pitches against the project's internal story archive.
 - Expand pitches into structured screenplays with scene action, emotional beats, camera directions, sound cues, and dialogue.
 - Keep deterministic offline providers for development and automated tests; these are scaffolds, not AI-quality creative generation.
 - Run automated tests with pytest.
