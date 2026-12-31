@@ -159,6 +159,6 @@ def test_animation_export_maps_blueprint_to_persistent_kling_job(tmp_path):
 
 def test_animation_export_requires_canonical_character_profile(tmp_path):
     result = make_orchestrator(tmp_path).run()
-    ready_result = replace(result, status="ready_for_production", asset_audit={**result.asset_audit, "ready": True})
+    ready_result = replace(result, status="ready_for_production", asset_audit={"ready": True})
     with pytest.raises(RuntimeError, match="canonical lead character profile"):
         make_orchestrator(tmp_path).prepare_animation(ready_result, approved=True)
