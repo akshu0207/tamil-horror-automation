@@ -77,10 +77,12 @@ class PillowCharacterFrameRasterizer:
             draw.polygon([p(x, y) for x, y in points], fill=fill)
 
         svg_text = svg_path.read_text(encoding="utf-8")
-        translate_match = re.search(r'transform="translate\\(0\\s+(-?[\\d.]+)\\)"', svg_text)
-        rotate_match = re.search(r'transform="rotate\\((-?[\\d.]+)\\s+430\\s+535\\)"', svg_text)
-        bob = float(translate_match.group(1)) if translate_match else 0.0
-        arm_angle = float(rotate_match.group(1)) if rotate_match else 0.0
+        translate_match = re.search(r'transform="translate([^"]*)"', svg_text)
+        rotate_match = re.search(r'transform="rotate([^"]*)"', svg_text)
+        translate_values = re.findall(r'-?[\\d.]+', translate_match.group(1)) if translate_match else []
+        rotate_values = re.findall(r'-?[\\d.]+', rotate_match.group(1)) if rotate_match else []
+        bob = float(translate_values[-1]) if translate_values else 0.0
+        arm_angle = float(rotate_values[0]) if rotate_values else 0.0
         is_afraid = "Q292 420 Q320 380 348 420" in svg_text
         is_happy = "Q280 398 Q320 455 360 398" in svg_text
         is_sad = "Q280 425 Q320 390 360 425" in svg_text
