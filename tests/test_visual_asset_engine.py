@@ -75,11 +75,6 @@ def test_rejects_blueprint_for_another_episode(tmp_path):
         premise="Another story.", characters=episode.characters,
         episode_id="other-episode",
     )
-    report = VisualAssetEngine().produce(
-        other, blueprint, output_directory=tmp_path / "visuals",
-    )
-    assert report.failed == {}
-    assert report.generated == []
     try:
         VisualAssetEngine().produce(
             other, blueprint, output_directory=tmp_path / "visuals",
