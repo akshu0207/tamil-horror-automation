@@ -325,3 +325,30 @@ lip-sync, or frame rendering. The next integration step is to rasterise timed
 SVG frames through a lightweight renderer and connect those frames to FFmpeg,
 while preserving character identity and the asset rights gate. No claim is made
 that procedural designs are globally unique or legally cleared.
+
+
+### Static frame-sequence export
+
+The animation engine also exposes `create_frames(...)`, which samples the
+procedural motion cycle into numbered static SVG files. The frame count and FPS
+are bounded to avoid accidentally producing huge local output. Each frame has
+the same canvas and character identity, with per-frame transforms baked into
+the SVG rather than relying on browser playback.
+
+```python
+sequence = animation.create_frames(
+    asset_key="minni-wave",
+    character_name="மின்னி",
+    visual_identity="Indigo shawl, copper pendant, silver braid.",
+    frame_count=24,
+    fps=12,
+    expression="happy",
+    motion="wave",
+)
+print(sequence.frame_paths, sequence.duration_seconds)
+```
+
+These files are vector frames, not raster PNGs. A separate rasterisation adapter
+is still required before FFmpeg can assemble them into a broadly compatible MP4.
+This separation avoids silently depending on an uninstalled browser or native
+SVG renderer on the developer's machine.
