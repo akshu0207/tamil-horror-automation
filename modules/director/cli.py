@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 
+from modules.director.api_provider import OpenAICompatibleProvider
 from modules.director.core import DirectorCore, OfflineConceptProvider
 from modules.director.memory import DirectorMemory
 from modules.director.ollama_provider import OllamaCreativeProvider
@@ -20,9 +21,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--provider",
-        choices=("offline", "ollama"),
+        choices=("offline", "ollama", "api"),
         default="offline",
-        help="offline is a fixed smoke-test catalogue; ollama uses a local model.",
+        help="offline is a fixed catalogue; ollama is local; api uses a configured hosted endpoint.",
     )
     parser.add_argument(
         "--model",
