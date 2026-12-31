@@ -132,3 +132,8 @@ not publish videos or respond to viewers.
   content to an external AI model.
 - Google API quotas, available metrics, access and data processing delays are
   governed by the current Google/YouTube project settings and policies.
+
+
+## Evidence-ranked growth action queue
+
+Each sync now includes an action_plan assembled from channel-relative retention/packaging diagnostics and comment-theme counts. Measured analytics signals rank ahead of comment heuristics. Comment-derived actions are explicitly low-confidence and require reading original comments. The queue is capped and deduplicated to encourage a small number of meaningful experiments. It does not predict reach or make automatic edits.

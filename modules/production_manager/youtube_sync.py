@@ -18,6 +18,7 @@ from modules.production_manager.youtube_api import (
     get_public_video_statistics, get_video_analytics, list_channel_videos,
     list_video_comments,
 )
+from modules.production_manager.youtube_growth import build_channel_action_plan
 from modules.production_manager.youtube_insights import (
     VideoMetrics, diagnose_video, summarize_comment_themes,
 )
@@ -285,10 +286,11 @@ class YouTubeSyncService:
                 "baseline_videos": len(peer),
             })
 
+        action_plan = build_channel_action_plan(reports, comment_reports)
         result = {
             "channel": channel, "date_range": {"start": start_date, "end": end_date},
             "videos_synced": len(videos), "comments_synced": comment_total,
-            "video_reports": reports, "comment_reports": comment_reports, "warnings": warnings,
+            "video_reports": reports, "comment_reports": comment_reports, "action_plan": action_plan, "warnings": warnings,
             "limitations": [
                 "Read-only sync; no uploads, replies, moderation or publishing.",
                 "Impressions and CTR are not populated by this adapter; do not infer thumbnail performance from missing data.",
