@@ -14,7 +14,7 @@ def test_aathirai_profile_loads_from_repository():
     assert profile.nickname_origin == "Given affectionately by her family."
     assert profile.age == 22
     assert profile.visual_identity["style"].startswith("Cinematic 3D anime")
-    assert profile.production_status["final_reference_image"] == "pending"
+    assert profile.production_status["final_reference_image"] == "committed_reference_sheet"
 
 
 def test_profile_loader_rejects_path_traversal(tmp_path):
