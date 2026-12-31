@@ -16,6 +16,9 @@ env/
 !.env.example
 
 # Generated output (keep tracked sample assets and source stories)
+data/*.sqlite3
+data/*.sqlite3-shm
+data/*.sqlite3-wal
 output/videos/
 output/renders/
 *.log
