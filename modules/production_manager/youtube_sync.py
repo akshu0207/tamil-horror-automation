@@ -31,12 +31,16 @@ def duration_seconds(value: str) -> int | None:
     if not match:
         return None
     hours, minutes, seconds = (int(part or 0) for part in match.groups())
-    if not any(match.groups()):\n        return None\n    return hours * 3600 + minutes * 60 + seconds
+    if not any(match.groups()):
+        return None
+    return hours * 3600 + minutes * 60 + seconds
 
 
 def classify_format(duration: str) -> str:
     seconds = duration_seconds(duration)
-    if seconds is None:\n        return "unknown"\n    # Duration is only a candidate signal; aspect ratio is not returned by this API.\n    return "short_candidate" if seconds <= 180 else "long_candidate"
+    if seconds is None:
+        return "unknown"
+    # Duration is only a candidate signal; aspect ratio is not returned by this API.\n    return "short_candidate" if seconds <= 180 else "long_candidate"
 
 
 def _metric_row(report: dict[str, Any]) -> dict[str, Any]:
@@ -167,6 +171,10 @@ class YouTubeSyncService:
     ) -> dict[str, Any]:
         if video_limit < 1 or comment_video_limit < 0:
             raise ValueError("video_limit must be positive and comment_video_limit cannot be negative.")
+        start = date.fromisoformat(start_date)
+        end = date.fromisoformat(end_date)
+        if start > end:
+            raise ValueError("start_date must be on or before end_date.")
         started = datetime.now(timezone.utc).isoformat()
         channel = get_authenticated_channel(self.youtube)
         videos = list_channel_videos(self.youtube, channel["uploads_playlist_id"])[:video_limit]
