@@ -3,6 +3,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from modules.director.rights_gate import validate_production_assets
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -43,16 +45,29 @@ def build_audio(profile_path):
     if music and not music.is_file():
         raise FileNotFoundError(f"Music not found: {music}")
 
+    required_audio_paths = [narration]
+    if music:
+        required_audio_paths.append(music)
+
     for cue in cues:
         cue["resolved_path"] = resolve_path(cue["file"])
         if not cue["resolved_path"].is_file():
             raise FileNotFoundError(
                 f"Sound effect not found: {cue['resolved_path']}"
             )
+        required_audio_paths.append(cue["resolved_path"])
         if float(cue.get("start", 0)) < 0:
             raise ValueError("Sound effect start cannot be negative.")
         if float(cue.get("duration", 0)) <= 0:
             raise ValueError("Each sound effect needs a positive duration.")
+
+    # Fail closed before invoking FFmpeg: every actual input stem must have
+    # exactly one provenance/rights record in the profile's assets array.
+    validate_production_assets(
+        profile.get("assets"),
+        required_audio_paths,
+        base=ROOT,
+    )
 
     output.parent.mkdir(parents=True, exist_ok=True)
 
