@@ -36,6 +36,8 @@ and memory are built around them.
 - Create lightweight animated SVG character assets with procedural idle breathing/bobbing, waving, and selectable facial expressions, with optional provenance registration.
 - Export deterministic, numbered static SVG frame sequences from those motion presets.
 - Retain the SVG/Pillow character renderer only as a deprecated prototype; it is not the production animation path.
+- Use an asset-first cinematic 3D anime character workflow: authored meshes, designed hair and clothing, reusable skeletal rigs, facial controls, and animation actions. Final characters must not be assembled from primitive placeholder shapes.
+- Validate character design briefs and authored Blender asset manifests, including required mesh roles, rig controls, animation actions, resource budgets, provenance fields, and Blender project existence.
 - Provide a Blender-first, headless 3D render backend with conservative thread limits, PNG-sequence output, timeouts, and frame validation. Blender remains an optional external application.
 - Coordinate concept, screenplay, narrative review, scene direction, blueprint creation, optional local visual asset production, and final asset-readiness auditing through one fail-closed production orchestrator.
 - Run automated tests with pytest.
