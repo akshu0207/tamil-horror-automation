@@ -1,5 +1,4 @@
-"""Command-line smoke test for the Director orchestration foundation."""
-
+"""Command-line entry point for offline and local-model Director runs."""
 from __future__ import annotations
 
 import argparse
@@ -7,24 +6,48 @@ import json
 
 from modules.director.core import DirectorCore, OfflineConceptProvider
 from modules.director.memory import DirectorMemory
+from modules.director.ollama_provider import OllamaCreativeProvider
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Run the offline development version of the autonomous Director."
+        description="Create a multi-genre episode concept with the AI Director."
     )
     parser.add_argument(
         "--database",
         default="data/director_memory.sqlite3",
         help="Local SQLite memory database path.",
     )
+    parser.add_argument(
+        "--provider",
+        choices=("offline", "ollama"),
+        default="offline",
+        help="offline is a fixed smoke-test catalogue; ollama uses a local model.",
+    )
+    parser.add_argument(
+        "--model",
+        default="qwen2.5:3b",
+        help="Installed Ollama model name (used only with --provider ollama).",
+    )
+    parser.add_argument(
+        "--ollama-url",
+        default="http://127.0.0.1:11434",
+        help="Local Ollama server base URL.",
+    )
     args = parser.parse_args()
 
     memory = DirectorMemory(args.database)
-    director = DirectorCore(memory, OfflineConceptProvider())
+    if args.provider == "ollama":
+        provider = OllamaCreativeProvider(model=args.model, base_url=args.ollama_url)
+        mode = f"LOCAL OLLAMA MODEL: {args.model}"
+    else:
+        provider = OfflineConceptProvider()
+        mode = "OFFLINE DEVELOPMENT PROVIDER (not an LLM)"
+
+    director = DirectorCore(memory, provider)
     pitch = director.create_next_pitch()
 
-    print("DIRECTOR MODE: OFFLINE DEVELOPMENT PROVIDER (not an LLM)")
+    print(f"DIRECTOR MODE: {mode}")
     print("NEW EPISODE CONCEPT")
     print(json.dumps(pitch.to_dict(), ensure_ascii=False, indent=2))
     print(f"Memory database: {args.database}")
