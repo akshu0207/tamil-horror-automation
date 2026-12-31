@@ -11,7 +11,8 @@ python -m modules.production_manager.dashboard
 Open `http://127.0.0.1:8765` in your browser. The dashboard binds to loopback
 only. It displays production record counts and recent activity, lets you create
 a six-piece weekly calendar (five connected weekday Shorts and one weekend
-compilation), and lets you record a manually verified Kling balance.
+compilation), record a manually verified Kling balance, register existing local
+media with SHA-256 provenance, and request/decide human generation approvals.
 
 The weekly calendar reuses one footage-group ID across all six planned items.
 It does not assert that six uploads are affordable: the credit planner remains
@@ -57,7 +58,7 @@ Google quota costs and channel size.
 
 ## How diagnosis works
 
-- Videos are classified as Shorts (duration at or below 60 seconds) or long-form.
+- Duration is used only to label short-form candidates (up to 180 seconds) versus long-form candidates. The API response used here does not provide reliable aspect-ratio evidence, so confirm whether a candidate is actually a Short before drawing conclusions.
 - Average viewed percentage is compared only when at least three peer videos
   of the same format have Analytics data for the same date range.
 - The current adapter does not populate thumbnail impressions or CTR. It must
