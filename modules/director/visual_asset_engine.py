@@ -133,7 +133,6 @@ class VisualAssetEngine:
                     })
                     if not reference_exists:
                         skipped.append(requirement.asset_key)
-                        continue
                 target.write_text(svg, encoding="utf-8")
                 if self.asset_manager is not None:
                     self.asset_manager.register(
