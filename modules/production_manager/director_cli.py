@@ -5,6 +5,8 @@ import argparse
 import json
 
 from modules.director.core import DirectorCore, OfflineConceptProvider
+from modules.director.asset_manager import AssetProductionManager
+from modules.director.visual_asset_engine import VisualAssetEngine
 from modules.director.memory import DirectorMemory
 from modules.director.ollama_provider import OllamaCreativeProvider
 from modules.director.orchestrator import AutonomousProductionOrchestrator
@@ -32,9 +34,13 @@ def main() -> int:
     )
     profile = load_character_profile(args.character)
     director = DirectorCore(memory, provider)
+    asset_manager = AssetProductionManager("data/director_assets.sqlite3")
+    visual_engine = VisualAssetEngine(asset_manager=asset_manager)
     orchestrator = AutonomousProductionOrchestrator(
         director, ScreenplayEngine(OfflineScreenplayProvider()),
-        lead_character_profile=profile,
+        lead_character_profile=profile, asset_manager=asset_manager,
+        asset_base=".", visual_engine=visual_engine,
+        visual_output_directory="output/assets/visuals",
         animation_output_directory="output/kling",
     )
     run = orchestrator.run()
