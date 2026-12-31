@@ -93,3 +93,18 @@ def test_frame_sequence_rejects_unreasonable_settings(tmp_path):
             asset_key="x", character_name="M", visual_identity="Original",
             output_directory=tmp_path, fps=0,
         )
+
+
+def test_exports_transparent_character_frames_when_requested(tmp_path):
+    sequence = CharacterAnimationEngine().create_frames(
+        asset_key="transparent-minni",
+        character_name="மின்னி",
+        visual_identity="Indigo shawl and copper pendant.",
+        output_directory=tmp_path / "transparent",
+        frame_count=4,
+        transparent_background=True,
+    )
+    svg = Path(sequence.frame_paths[0]).read_text(encoding="utf-8")
+    assert '<rect width="640" height="800"' not in svg
+    assert '<circle cx="320" cy="275"' not in svg
+    assert '<ellipse cx="320" cy="330"' in svg
