@@ -62,7 +62,7 @@ def test_screenplay_voice_creates_audio_srt_and_voice_manifest(tmp_path, monkeyp
     assert result["audio_path"].is_file()
     assert result["subtitle_path"].is_file()
     assert result["manifest_path"].is_file()
-    assert ("மாலா", "ta-IN-ValluvarNeural") in FakeCommunicate.voices
+    assert ("பின்னாடி திரும்பாதே!", "ta-IN-ValluvarNeural") in FakeCommunicate.voices
     captions = result["subtitle_path"].read_text(encoding="utf-8-sig")
     assert "யார் பேசுறது?" in captions
     manifest = json.loads(result["manifest_path"].read_text(encoding="utf-8"))

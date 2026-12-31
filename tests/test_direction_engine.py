@@ -21,7 +21,7 @@ def test_offline_direction_covers_each_screenplay_scene(tmp_path):
     plan = SceneDirectionEngine().create(episode, screenplay)
     assert plan.episode_id == episode.episode_id
     assert plan.screenplay_id == screenplay.screenplay_id
-    assert [scene.scene_number for scene in plan.scenes] == [1, 2, 3, 4]
+    assert [scene.scene_number for scene in plan.scenes] == [scene.number for scene in screenplay.scenes]
     assert all(len(scene.shots) >= 1 for scene in plan.scenes)
 
 

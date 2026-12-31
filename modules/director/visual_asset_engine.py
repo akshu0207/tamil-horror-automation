@@ -144,6 +144,8 @@ class VisualAssetEngine:
                     character = characters.get(requirement.character_id or "")
                     if character is None:
                         raise ValueError("Blueprint references an unknown character identity.")
+                    # Create the local placeholder for this declared character asset.
+                    svg = self.provider.create_character(character.name, character.visual_identity)
                     profile = None
                     profile_directory = root / "character-profiles"
                     try:

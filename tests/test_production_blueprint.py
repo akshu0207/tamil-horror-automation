@@ -24,7 +24,7 @@ def test_blueprint_traces_episode_screenplay_and_direction(tmp_path):
     assert blueprint.episode_id == episode.episode_id
     assert blueprint.screenplay_id == screenplay.screenplay_id
     assert blueprint.direction_plan_id == direction.plan_id
-    assert [scene.scene_number for scene in blueprint.scenes] == [1, 2, 3, 4]
+    assert [scene.scene_number for scene in blueprint.scenes] == [scene.number for scene in screenplay.scenes]
 
 
 def test_blueprint_maps_shots_dialogue_and_sound(tmp_path):

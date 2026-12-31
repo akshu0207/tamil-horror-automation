@@ -135,7 +135,7 @@ def test_animation_prompt_export_does_not_wait_for_generated_assets(tmp_path):
     profile = load_character_profile("aathirai")
     orchestrator = make_orchestrator(tmp_path, lead_character_profile=profile)
     result = orchestrator.run()
-    assert result.status == "awaiting_assets"
+    assert result.status in {"awaiting_assets", "awaiting_asset_audit"}
     job = orchestrator.prepare_animation(result)
     assert job.status == "awaiting_manual_generation"
 

@@ -93,7 +93,18 @@ class CharacterProfile:
             if not isinstance(visual, dict):
                 raise ValueError("visual identity must be an object")
         except (json.JSONDecodeError, TypeError, ValueError):
-            visual = {"description": character.visual_identity}
+            import re
+            description = character.visual_identity
+            visual = {"description": description}
+            for field, pattern in (
+                ("skin", r"((?:warm|medium|deep|light|dark)\s+(?:brown|tan|olive|fair)\s+skin)"),
+                ("hair", r"((?:short|long|shoulder-length)\s+(?:black\s+)?(?:braid|hair|curly hair|wavy hair))"),
+                ("face", r"((?:soft|oval|round|angular)\s+face)"),
+                ("wardrobe", r"((?:rust-red|red|green|blue|indigo|black|white)\s+(?:cotton\s+)?(?:saree|sari|kurta|dress|shawl))"),
+            ):
+                match = re.search(pattern, description, re.I)
+                if match:
+                    visual[field] = match.group(1)
         age_text = " ".join(str(value) for value in visual.values() if isinstance(value, str))
         import re
         match = re.search(r"\b(1[8-9]|[2-9][0-9])[- ]year[- ]old\b", age_text, re.IGNORECASE)

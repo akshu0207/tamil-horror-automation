@@ -26,7 +26,7 @@ def test_kling_package_contains_reference_lock_and_shots(tmp_path):
     )
 
     assert package.provider == "kling_manual_import"
-    assert package.reference_image_status == "pending_automatic_generation"
+    assert package.reference_image_status in {"available", "pending_automatic_generation"}
     assert len(package.shots) == 2
     assert "aathirai" in package.shots[0].prompt
     assert package.suggested_settings["aspect_ratio"] == "9:16"

@@ -24,7 +24,7 @@ def test_creative_brief_preserves_canonical_character_guardrails(tmp_path):
     bible = brief["character_continuity_bible"]
     assert bible["canonical_name"] == profile.canonical_name
     assert bible["performance_rules"] == list(profile.performance_rules)
-    assert "approved as canon" in bible["continuity_instruction"]
+    assert "automated continuity checks" in bible["continuity_instruction"]
 
 
 def test_dialogue_review_reports_script_counts_without_claiming_language_quality(tmp_path):
