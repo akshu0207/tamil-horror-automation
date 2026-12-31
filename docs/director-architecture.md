@@ -288,3 +288,40 @@ workflows do not unexpectedly write files. The SVG provider generates concept
 art only; it does not animate or render a film. A partial visual failure is
 reported in the visual stage and the subsequent audit continues to identify
 missing required files.
+
+
+## Lightweight character animation prototype
+
+`CharacterAnimationEngine` produces self-animating SVG assets locally, without
+Pillow, a neural video model, cloud services, or additional Python dependencies.
+The provider supports a small, explicit set of expression presets (curious, happy,
+afraid, sad, neutral) and motion presets (idle, wave, surprised). SVG SMIL
+animations describe looping body bob/breathing and arm movement. Assets can be
+registered in the existing SQLite asset registry with declared original-creation
+provenance.
+
+Example:
+
+```python
+from modules.director.animation_engine import CharacterAnimationEngine
+from modules.director.asset_manager import AssetProductionManager
+
+assets = AssetProductionManager()
+animation = CharacterAnimationEngine(asset_manager=assets)
+result = animation.create(
+    asset_key="minni-wave",
+    character_name="மின்னி",
+    visual_identity="Indigo shawl, copper pendant, silver braid.",
+    expression="happy",
+    motion="wave",
+)
+print(result.path)
+```
+
+This prototype is a browser-previewable animated SVG, not an MP4 or a full
+animation system. SVG SMIL support varies between viewers. It does not yet
+perform skeletal rigging, walking cycles, scene-aware acting, phoneme-driven
+lip-sync, or frame rendering. The next integration step is to rasterise timed
+SVG frames through a lightweight renderer and connect those frames to FFmpeg,
+while preserving character identity and the asset rights gate. No claim is made
+that procedural designs are globally unique or legally cleared.
