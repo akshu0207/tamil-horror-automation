@@ -46,7 +46,6 @@ class PillowCharacterFrameRasterizer:
             from PIL import Image, ImageDraw, ImageFont
             import xml.etree.ElementTree as ET
             import hashlib
-            import math
             import re
         except ImportError as exc:
             raise RuntimeError(
@@ -77,9 +76,6 @@ class PillowCharacterFrameRasterizer:
         def polygon(points, fill):
             draw.polygon([p(x, y) for x, y in points], fill=fill)
 
-        # Motion phase is encoded in the deterministic frame filename.
-        match = re.search(r"_(\d{4})\.svg$", svg_path.name)
-        frame = max(0, int(match.group(1)) - 1) if match else 0
         svg_text = svg_path.read_text(encoding="utf-8")
         translate_match = re.search(r'transform="translate\\(0\\s+(-?[\\d.]+)\\)"', svg_text)
         rotate_match = re.search(r'transform="rotate\\((-?[\\d.]+)\\s+430\\s+535\\)"', svg_text)
