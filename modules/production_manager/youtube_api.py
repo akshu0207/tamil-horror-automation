@@ -77,6 +77,19 @@ def build_readonly_services(
     return youtube, analytics
 
 
+def build_public_comments_service(api_key: str) -> Any:
+    """Build a key-authenticated service for public published comments only."""
+    if not api_key.strip():
+        raise ValueError("A YouTube Data API key is required for public comment reads.")
+    try:
+        from googleapiclient.discovery import build
+    except ImportError as exc:
+        raise RuntimeError(
+            "Install the optional YouTube dependencies from requirements-youtube.txt."
+        ) from exc
+    return build("youtube", "v3", developerKey=api_key, cache_discovery=False)
+
+
 def get_authenticated_channel(youtube: Any) -> dict[str, str]:
     response = youtube.channels().list(
         part="id,snippet,contentDetails", mine=True, maxResults=1
@@ -176,6 +189,32 @@ def list_video_comments(youtube: Any, video_id: str) -> list[YouTubeComment]:
         if not page_token:
             break
     return comments
+
+
+def get_public_video_statistics(youtube: Any, video_ids: list[str]) -> list[dict[str, Any]]:
+    """Fetch current public counters in batches of at most 50 video IDs."""
+    if not video_ids:
+        return []
+    records: list[dict[str, Any]] = []
+    for start in range(0, len(video_ids), 50):
+        batch = video_ids[start:start + 50]
+        response = youtube.videos().list(
+            part="snippet,statistics,contentDetails,status",
+            id=",".join(batch), maxResults=50,
+        ).execute()
+        for item in response.get("items", []):
+            records.append({
+                "video_id": item.get("id", ""),
+                "title": item.get("snippet", {}).get("title", ""),
+                "published_at": item.get("snippet", {}).get("publishedAt", ""),
+                "view_count": int(item.get("statistics", {}).get("viewCount", 0)),
+                "like_count": int(item.get("statistics", {}).get("likeCount", 0)),
+                "comment_count": int(item.get("statistics", {}).get("commentCount", 0)),
+                "duration": item.get("contentDetails", {}).get("duration", ""),
+                "privacy_status": item.get("status", {}).get("privacyStatus", ""),
+                "source": "YouTube Data API public statistics",
+            })
+    return records
 
 
 def get_video_analytics(
