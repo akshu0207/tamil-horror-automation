@@ -4,8 +4,8 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
-import argparse, Iterable
+import argparse
+from typing import Any, Iterable
 
 from modules.director.character_consistency import CharacterConsistencyEngine
 from modules.director.character_profiles import CharacterProfile, load_character_profile
