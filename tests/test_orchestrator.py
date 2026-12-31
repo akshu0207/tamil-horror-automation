@@ -118,11 +118,19 @@ def test_orchestrator_binds_configured_character_before_screenplay(tmp_path):
     assert result.direction.scenes[0].performances[0].character == "ஆதிரை"
 
 
-def test_animation_export_requires_explicit_approval(tmp_path):
+def test_animation_export_has_no_intermediate_human_approval_gate(tmp_path):
     profile = load_character_profile("aathirai")
-    result = make_orchestrator(tmp_path, lead_character_profile=profile).run()
-    with pytest.raises(PermissionError, match="explicit human approval"):
-        make_orchestrator(tmp_path, lead_character_profile=profile).prepare_animation(result)
+    store = AnimationJobStore(tmp_path / "animation-jobs.sqlite3")
+    registry = AnimationProviderRegistry()
+    registry.register(KlingManualProvider(job_store=store))
+    orchestrator = make_orchestrator(
+        tmp_path, lead_character_profile=profile, animation_registry=registry,
+        animation_output_directory=str(tmp_path / "kling"),
+    )
+    result = orchestrator.run()
+    ready_result = replace(result, status="ready_for_production", asset_audit={"ready": True})
+    job = orchestrator.prepare_animation(ready_result)
+    assert job.status == "awaiting_manual_generation"
 
 
 def test_animation_export_waits_for_asset_readiness(tmp_path):
@@ -144,7 +152,7 @@ def test_animation_export_maps_blueprint_to_persistent_kling_job(tmp_path):
     result = orchestrator.run()
     ready_result = replace(result, status="ready_for_production", asset_audit={"ready": True})
 
-    job = orchestrator.prepare_animation(ready_result, approved=True)
+    job = orchestrator.prepare_animation(ready_result)
 
     assert job.provider == "kling_manual"
     assert job.status == "awaiting_manual_generation"

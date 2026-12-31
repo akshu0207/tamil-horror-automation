@@ -200,18 +200,14 @@ class AutonomousProductionOrchestrator:
         self,
         run: ProductionRun,
         *,
-        approved: bool = False,
         provider_id: str = "kling_manual",
     ) -> AnimationJob:
-        """Export an animation job only after readiness and explicit human approval.
+        """Prepare a production job after machine-enforced quality gates.
 
-        The default Kling adapter writes a local prompt package and SQLite job;
-        it never contacts Kling or spends credits.
+        No human approval is requested at creative or production stages. The
+        final rendered video is the sole user review checkpoint. The default
+        Kling adapter remains a manual-import adapter and never spends credits.
         """
-        if not approved:
-            raise PermissionError(
-                "Animation export requires explicit human approval (approved=True)."
-            )
         if run.status != "ready_for_production" or not run.asset_audit or not run.asset_audit.get("ready"):
             raise RuntimeError(
                 "Animation export is blocked until the production run passes its asset audit."
