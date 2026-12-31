@@ -14,6 +14,7 @@ from modules.director.production_blueprint_engine import ProductionBlueprintEngi
 from modules.director.scene_direction import DirectionPlan
 from modules.director.screenplay import Screenplay
 from modules.director.screenplay_engine import ScreenplayEngine
+from modules.director.visual_asset_engine import VisualAssetEngine
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,7 @@ class ProductionRun:
     stages: list[StageResult]
     status: str
     error: str | None = None
+    visual_report: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -46,6 +48,7 @@ class ProductionRun:
             "stages": [asdict(stage) for stage in self.stages],
             "status": self.status,
             "error": self.error,
+            "visual_report": self.visual_report,
         }
 
 
@@ -62,6 +65,8 @@ class AutonomousProductionOrchestrator:
         blueprint_engine: ProductionBlueprintEngine | None = None,
         asset_manager: AssetProductionManager | None = None,
         asset_base: str = ".",
+        visual_engine: VisualAssetEngine | None = None,
+        visual_output_directory: str = "output/assets/visuals",
     ) -> None:
         self.director = director
         self.screenplay_engine = screenplay_engine
@@ -70,16 +75,18 @@ class AutonomousProductionOrchestrator:
         self.blueprint_engine = blueprint_engine or ProductionBlueprintEngine()
         self.asset_manager = asset_manager
         self.asset_base = asset_base
+        self.visual_engine = visual_engine
+        self.visual_output_directory = visual_output_directory
 
     def run(self, *, world_id: str | None = None) -> ProductionRun:
         stages: list[StageResult] = []
-        episode = screenplay = review = direction = blueprint = audit = None
+        episode = screenplay = review = direction = blueprint = audit = visual_report = None
 
         def failed(stage: str, exc: Exception) -> ProductionRun:
             stages.append(StageResult(stage, "failed", str(exc)))
             return ProductionRun(
                 episode, screenplay, review, direction, blueprint, audit,
-                stages, "failed", f"{stage}: {exc}",
+                stages, "failed", f"{stage}: {exc}", visual_report,
             )
 
         try:
@@ -121,6 +128,19 @@ class AutonomousProductionOrchestrator:
         except Exception as exc:
             return failed("production_blueprint", exc)
 
+        if self.visual_engine is not None:
+            try:
+                visual_report = self.visual_engine.produce(
+                    episode, blueprint, output_directory=self.visual_output_directory
+                )
+                visual_status = "completed" if visual_report.success else "partial"
+                stages.append(StageResult(
+                    "visual_asset_production", visual_status,
+                    f"{len(visual_report.generated)} generated; {len(visual_report.failed)} failed",
+                ))
+            except Exception as exc:
+                return failed("visual_asset_production", exc)
+
         if self.asset_manager is None:
             stages.append(StageResult(
                 "asset_audit", "not_configured",
@@ -128,7 +148,7 @@ class AutonomousProductionOrchestrator:
             ))
             return ProductionRun(
                 episode, screenplay, review, direction, blueprint, None,
-                stages, "awaiting_asset_audit",
+                stages, "awaiting_asset_audit", visual_report=visual_report,
             )
 
         try:
@@ -143,4 +163,5 @@ class AutonomousProductionOrchestrator:
         return ProductionRun(
             episode, screenplay, review, direction, blueprint, audit,
             stages, "ready_for_production" if audit["ready"] else "awaiting_assets",
+            visual_report=visual_report,
         )
