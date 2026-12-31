@@ -308,6 +308,18 @@ job record only; it does not connect to Kling, spend credits, or download video.
 Review the package and current Kling settings/costs yourself before generating.
 
 
+
+Run the local Director planning pipeline and persist its storyboard/shot plan:
+
+```powershell
+python -m modules.production_manager.director_cli --provider offline --character aathirai
+```
+
+The offline provider is a deterministic scaffold, not a final human-quality
+screenplay. The run is stored in the local Production Manager database and
+`output/production/`. Shot credit estimates remain pending until verified
+against the live generation model and settings.
+
 ## Local Production Desk
 
 Start the lightweight local dashboard:
