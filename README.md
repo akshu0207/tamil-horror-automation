@@ -41,6 +41,7 @@ and memory are built around them.
 - Validate character design briefs and authored Blender asset manifests, including required mesh roles, rig controls, animation actions, resource budgets, provenance fields, and Blender project existence.
 - Provide a Blender-first, headless 3D render backend with conservative thread limits, PNG-sequence output, timeouts, and frame validation. Blender remains an optional external application.
 - Coordinate concept, screenplay, narrative review, scene direction, blueprint creation, optional local visual asset production, and final asset-readiness auditing through one fail-closed production orchestrator.
+- Export approved, asset-audited production blueprints into persistent manual Kling animation jobs; the orchestrator maps every planned shot into a character-consistent prompt package and never spends credits or calls a remote API.
 - Run automated tests with pytest.
 
 ## Run the Director
@@ -92,7 +93,7 @@ The Director implementation lives in `modules/director/`:
 - `animation_engine.py` — creates animated SVG character assets and deterministic static frame sequences.
 - `video_engine/blender_backend.py` — optional Blender background-render adapter for bounded PNG frame sequences; Blender is installed separately and is not a Python dependency.
 - `video_engine/animation_video.py` — legacy SVG/Pillow animation prototype, retained temporarily for comparison and regression tests.
-- `orchestrator.py` — end-to-end planning and optional visual-production coordination, stage reports, and explicit production stop/wait statuses.
+- `orchestrator.py` — end-to-end planning, optional visual-production coordination, stage reports, explicit production stop/wait statuses, and human-approved animation-job export after asset readiness.
 - `cli.py` — Director command-line entry point.
 - `tests/` — automated tests for Director, provider adapters, and screenplay structure.
 
@@ -289,3 +290,19 @@ print(provider.get_status(job.job_id))
 ```
 
 The provider only writes the local JSON package and SQLite record. It does not authenticate, call Kling, spend credits, or download videos. Manual generation and importing/reviewing the finished video remain human-controlled. The default registry only enables this free-first manual adapter; paid/API providers are intentionally not enabled until pricing, credentials, and explicit spend controls are implemented and reviewed.
+
+
+### Export an approved production blueprint to Kling
+
+The orchestrator translates every shot in a completed production blueprint into a
+persistent manual Kling job. Export requires a ready asset audit, a configured
+canonical lead character profile, and explicit human approval:
+
+```python
+job = orchestrator.prepare_animation(production_run, approved=True)
+print(job.job_id, job.status, job.artifact_path)
+```
+
+The default provider is `kling_manual`. This creates a local JSON package and SQLite
+job record only; it does not connect to Kling, spend credits, or download video.
+Review the package and current Kling settings/costs yourself before generating.

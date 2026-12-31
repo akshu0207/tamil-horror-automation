@@ -5,7 +5,13 @@ from modules.director.memory import DirectorMemory
 from modules.director.narrative_review import NarrativeReviewReport, ReviewFinding
 from modules.director.orchestrator import AutonomousProductionOrchestrator
 from modules.director.screenplay_engine import OfflineScreenplayProvider, ScreenplayEngine
+from dataclasses import replace
+
+import pytest
+
 from modules.director.visual_asset_engine import VisualAssetEngine
+from modules.video_engine.jobs import AnimationJobStore
+from modules.video_engine.providers import AnimationProviderRegistry, KlingManualProvider
 
 
 def make_orchestrator(tmp_path, **kwargs):
@@ -110,3 +116,49 @@ def test_orchestrator_binds_configured_character_before_screenplay(tmp_path):
     )
     assert any(stage.name == "character_binding" for stage in result.stages)
     assert result.direction.scenes[0].performances[0].character == "ஆதிரை"
+
+
+def test_animation_export_requires_explicit_approval(tmp_path):
+    profile = load_character_profile("aathirai")
+    result = make_orchestrator(tmp_path, lead_character_profile=profile).run()
+    with pytest.raises(PermissionError, match="explicit human approval"):
+        make_orchestrator(tmp_path, lead_character_profile=profile).prepare_animation(result)
+
+
+def test_animation_export_waits_for_asset_readiness(tmp_path):
+    profile = load_character_profile("aathirai")
+    result = make_orchestrator(tmp_path, lead_character_profile=profile).run()
+    with pytest.raises(RuntimeError, match="passes its asset audit"):
+        make_orchestrator(tmp_path, lead_character_profile=profile).prepare_animation(result, approved=True)
+
+
+def test_animation_export_maps_blueprint_to_persistent_kling_job(tmp_path):
+    profile = load_character_profile("aathirai")
+    store = AnimationJobStore(tmp_path / "animation-jobs.sqlite3")
+    registry = AnimationProviderRegistry()
+    registry.register(KlingManualProvider(job_store=store))
+    orchestrator = make_orchestrator(
+        tmp_path, lead_character_profile=profile, animation_registry=registry,
+        animation_output_directory=str(tmp_path / "kling"),
+    )
+    result = orchestrator.run()
+    ready_result = replace(result, status="ready_for_production", asset_audit={**result.asset_audit, "ready": True})
+
+    job = orchestrator.prepare_animation(ready_result, approved=True)
+
+    assert job.provider == "kling_manual"
+    assert job.status == "awaiting_manual_generation"
+    assert job.metadata["credits_spent"] == 0
+    assert job.artifact_path.is_file()
+    assert job.artifact_path.parent == tmp_path / "kling"
+    assert store.get_job(job.job_id).episode_id == result.blueprint.episode_id
+    import json
+    package = json.loads(job.artifact_path.read_text(encoding="utf-8"))
+    assert len(package["shots"]) == sum(len(scene.shots) for scene in result.blueprint.scenes)
+
+
+def test_animation_export_requires_canonical_character_profile(tmp_path):
+    result = make_orchestrator(tmp_path).run()
+    ready_result = replace(result, status="ready_for_production", asset_audit={**result.asset_audit, "ready": True})
+    with pytest.raises(RuntimeError, match="canonical lead character profile"):
+        make_orchestrator(tmp_path).prepare_animation(ready_result, approved=True)

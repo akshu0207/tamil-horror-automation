@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from pathlib import Path
+import re
 from typing import Any
 
 from modules.director.asset_manager import AssetProductionManager
@@ -16,6 +18,7 @@ from modules.director.scene_direction import DirectionPlan
 from modules.director.screenplay import Screenplay
 from modules.director.screenplay_engine import ScreenplayEngine
 from modules.director.visual_asset_engine import VisualAssetEngine
+from modules.video_engine.providers import AnimationJob, AnimationProviderRegistry, AnimationRequest
 
 
 @dataclass(frozen=True)
@@ -69,6 +72,9 @@ class AutonomousProductionOrchestrator:
         visual_engine: VisualAssetEngine | None = None,
         visual_output_directory: str = "output/assets/visuals",
         lead_character_profile: CharacterProfile | None = None,
+        animation_registry: AnimationProviderRegistry | None = None,
+        animation_output_directory: str = "output/kling",
+        animation_duration_seconds: int = 5,
     ) -> None:
         self.director = director
         self.screenplay_engine = screenplay_engine
@@ -80,6 +86,11 @@ class AutonomousProductionOrchestrator:
         self.visual_engine = visual_engine
         self.visual_output_directory = visual_output_directory
         self.lead_character_profile = lead_character_profile
+        self.animation_registry = animation_registry or AnimationProviderRegistry.with_free_first_defaults()
+        self.animation_output_directory = animation_output_directory
+        if animation_duration_seconds not in {5, 10}:
+            raise ValueError("Animation duration must be 5 or 10 seconds.")
+        self.animation_duration_seconds = animation_duration_seconds
 
     def run(self, *, world_id: str | None = None) -> ProductionRun:
         stages: list[StageResult] = []
@@ -175,3 +186,75 @@ class AutonomousProductionOrchestrator:
             stages, "ready_for_production" if audit["ready"] else "awaiting_assets",
             visual_report=visual_report,
         )
+
+    def prepare_animation(
+        self,
+        run: ProductionRun,
+        *,
+        approved: bool = False,
+        provider_id: str = "kling_manual",
+    ) -> AnimationJob:
+        """Export an animation job only after readiness and explicit human approval.
+
+        The default Kling adapter writes a local prompt package and SQLite job;
+        it never contacts Kling or spends credits.
+        """
+        if not approved:
+            raise PermissionError(
+                "Animation export requires explicit human approval (approved=True)."
+            )
+        if run.status != "ready_for_production" or not run.asset_audit or not run.asset_audit.get("ready"):
+            raise RuntimeError(
+                "Animation export is blocked until the production run passes its asset audit."
+            )
+        if run.blueprint is None:
+            raise RuntimeError("Animation export requires a production blueprint.")
+        if self.lead_character_profile is None:
+            raise RuntimeError(
+                "Animation export requires a configured canonical lead character profile."
+            )
+
+        scenes: list[dict[str, Any]] = []
+        for scene in run.blueprint.scenes:
+            dialogue = " ".join(
+                f"{cue.character} says in Tamil: {cue.text}" for cue in scene.dialogue
+            )
+            sounds = "; ".join(scene.sound_cues)
+            for shot in scene.shots:
+                description_parts = [
+                    f"Scene {scene.scene_number}, shot {shot.shot_number}.",
+                    f"Shot type: {shot.shot_type}.",
+                    f"Framing: {shot.framing}.",
+                    f"Visual assets: {', '.join(shot.visual_asset_keys)}.",
+                ]
+                if dialogue:
+                    description_parts.append(f"Dialogue context: {dialogue}.")
+                if sounds:
+                    description_parts.append(f"Sound context for later post-production: {sounds}.")
+                if scene.transition_out:
+                    description_parts.append(f"Transition: {scene.transition_out}.")
+                scenes.append({
+                    "shot_id": f"scene-{scene.scene_number:03d}-shot-{shot.shot_number:03d}",
+                    "description": " ".join(description_parts),
+                    "motion_direction": (
+                        f"{shot.camera_movement}. Preserve the planned {shot.framing} framing; "
+                        "natural, restrained cinematic movement."
+                    ),
+                })
+
+        episode_id = run.blueprint.episode_id
+        safe_episode_id = re.sub(r"[^A-Za-z0-9_-]+", "-", episode_id).strip("-_")
+        if not safe_episode_id:
+            raise ValueError("Episode ID cannot be converted into a safe artifact filename.")
+        profile = self.lead_character_profile
+        reference_image = profile.visual_reference.get("asset_path")
+        request = AnimationRequest(
+            episode_id=episode_id,
+            profile=profile,
+            scenes=tuple(scenes),
+            output_path=Path(self.animation_output_directory) / f"{safe_episode_id}.json",
+            reference_image=str(reference_image) if reference_image else None,
+            duration_seconds=self.animation_duration_seconds,
+        )
+        return self.animation_registry.get(provider_id).submit(request)
+
