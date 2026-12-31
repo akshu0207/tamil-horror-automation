@@ -58,3 +58,38 @@ def test_animation_file_is_deterministic_for_same_inputs(tmp_path):
         output_directory=tmp_path / "two", expression="afraid", motion="surprised",
     )
     assert Path(first.path).read_text(encoding="utf-8") == Path(second.path).read_text(encoding="utf-8")
+
+
+def test_exports_static_svg_frame_sequence(tmp_path):
+    engine = CharacterAnimationEngine()
+    sequence = engine.create_frames(
+        asset_key="minni-wave",
+        character_name="மின்னி",
+        visual_identity="Indigo shawl, copper pendant, silver braid.",
+        output_directory=tmp_path / "frames",
+        frame_count=8,
+        fps=8,
+        expression="happy",
+        motion="wave",
+    )
+    assert len(sequence.frame_paths) == 8
+    assert sequence.fps == 8
+    assert sequence.duration_seconds == 1
+    frames = [Path(item).read_text(encoding="utf-8") for item in sequence.frame_paths]
+    assert all("<animateTransform" not in frame for frame in frames)
+    assert all('transform="' in frame for frame in frames)
+    assert len(set(frames)) > 2
+
+
+def test_frame_sequence_rejects_unreasonable_settings(tmp_path):
+    engine = CharacterAnimationEngine()
+    with pytest.raises(ValueError, match="Frame count"):
+        engine.create_frames(
+            asset_key="x", character_name="M", visual_identity="Original",
+            output_directory=tmp_path, frame_count=1,
+        )
+    with pytest.raises(ValueError, match="FPS"):
+        engine.create_frames(
+            asset_key="x", character_name="M", visual_identity="Original",
+            output_directory=tmp_path, fps=0,
+        )
