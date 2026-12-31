@@ -7,6 +7,7 @@ from typing import Protocol
 from modules.director.continuity import ContinuityStore
 from modules.director.models import EpisodePitch
 from modules.director.screenplay import DialogueLine, Screenplay, ScreenplayScene
+from modules.director.screenplay_validator import ScreenplayValidator
 
 
 class ScreenplayProvider(Protocol):
@@ -117,14 +118,13 @@ class ScreenplayEngine:
         screenplay = self.provider.generate_screenplay(
             episode, continuity_context=continuity_context
         )
-        if screenplay.episode_id != episode.episode_id:
-            raise ValueError("Screenplay provider returned a screenplay for a different episode.")
-        if screenplay.title != episode.title or screenplay.genre != episode.genre:
-            raise ValueError("Screenplay metadata does not match its episode pitch.")
-        expected = list(range(1, len(screenplay.scenes) + 1))
-        actual = [scene.number for scene in screenplay.scenes]
-        if actual != expected:
-            raise ValueError("Screenplay scene numbers must be sequential starting at 1.")
-        if not any(scene.dialogue for scene in screenplay.scenes):
-            raise ValueError("Screenplay must contain at least one dialogue line.")
+        report = ScreenplayValidator().validate(
+            episode,
+            screenplay,
+            continuity_store=self.continuity_store,
+            world_id=world_id,
+        )
+        if not report.is_valid:
+            details = "; ".join(issue.message for issue in report.errors)
+            raise ValueError(f"Screenplay validation failed: {details}")
         return screenplay
