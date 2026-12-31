@@ -19,7 +19,8 @@ and memory are built around them.
 - Store Director episode concepts and reusable character blueprints in local SQLite.
 - Select the least recently used genre from horror, mystery, comedy, fantasy,
   science fiction, drama, romance, and adventure.
-- Generate episode pitches through a replaceable creative-provider interface.\n- Apply originality-first generation rules and compare new pitches against the project's internal story archive.
+- Generate episode pitches through a replaceable creative-provider interface.
+- Apply originality-first generation rules and compare new pitches against the project's internal story archive.
 - Expand pitches into structured screenplays with scene action, emotional beats, camera directions, sound cues, and dialogue.
 - Keep deterministic offline providers for development and automated tests; these are scaffolds, not AI-quality creative generation.
 - Run automated tests with pytest.
@@ -33,9 +34,24 @@ python -m modules.director
 ```
 
 An optional Ollama adapter exists for machines with sufficient disk space, but
-Ollama is not required and no model is downloaded by default. The project is
-being designed around provider interfaces so a lightweight external provider can
-be added later without changing Director orchestration or screenplay models.
+Ollama is not required and no model is downloaded by default. An optional
+OpenAI-compatible adapter is also available for a hosted endpoint you choose. It
+is disabled unless explicitly configured; no provider, API key, or paid service is
+bundled or selected for you.
+
+To use a compatible endpoint, set these variables in PowerShell (replace the
+example values with details from a provider whose pricing and limits you checked):
+
+```powershell
+$env:DIRECTOR_API_BASE_URL = "https://your-provider.example/v1"
+$env:DIRECTOR_API_KEY = "your-api-key"
+$env:DIRECTOR_MODEL = "your-model-name"
+python -m modules.director --provider api
+```
+
+Never commit the API key. A hosted endpoint may have limits or charges; no
+provider is represented as permanently free. The API adapter supports pitch and
+screenplay generation, while the CLI currently generates a pitch.
 
 ## Director foundation
 
@@ -44,17 +60,22 @@ The Director implementation lives in `modules/director/`:
 - `models.py` — typed episode pitches and character blueprints.
 - `memory.py` — local SQLite persistence for episode history and character identity.
 - `core.py` — genre selection, provider contract, and orchestration.
-- `ollama_provider.py` — optional local Ollama adapter; not required for development.\n- `api_provider.py` — optional configurable OpenAI-compatible adapter for pitches and screenplays; no provider is hardcoded.
+- `ollama_provider.py` — optional local Ollama adapter; not required for development.
+- `api_provider.py` — optional configurable OpenAI-compatible adapter for pitches and screenplays; no provider is hardcoded.
+- `originality.py` — internal archive similarity gate; not global copyright clearance.
 - `screenplay.py` and `screenplay_engine.py` — typed screenplay artefacts and provider-driven expansion.
 - `cli.py` — Director command-line entry point.
 - `tests/` — automated tests for Director, provider adapters, and screenplay structure.
 
-The optional local model adapter can generate episode concepts and character
-blueprints. The screenplay layer currently has a deterministic offline scaffold;
-model-backed screenplay writing, persistent fictional-world continuity, visual
-generation, character animation, lip-sync, and automatic YouTube publishing are
-not yet implemented. A generated concept is a creative draft, not a verified
-originality or publication approval.
+The optional local and hosted adapters can generate episode concepts and character
+blueprints. The hosted adapter can also expand a pitch into a structured screenplay.
+The default screenplay layer remains a deterministic offline scaffold. Persistent
+fictional-world continuity, visual generation, character animation, lip-sync, and
+automatic YouTube publishing are not yet implemented. A generated concept is a
+creative draft, not verified global originality or legal clearance. Prompts prohibit
+imitation and an internal text-similarity gate catches close collisions with archived
+project stories; neither can prove that an idea has never appeared anywhere in the
+world. Human review remains required.
 
 See [the Director architecture document](docs/director-architecture.md) for the
 planned agent workflow, boundaries, and next milestones.
