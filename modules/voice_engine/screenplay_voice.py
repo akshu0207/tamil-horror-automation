@@ -86,22 +86,30 @@ async def generate_screenplay_audio(
 
     script: list[dict[str, str]] = []
     if screenplay.hook.strip():
-        script.append({"speaker": "", "text": screenplay.hook.strip(), "voice": narrator_voice})
+        script.append({"speaker": "", "text": screenplay.hook.strip(), "voice": narrator_voice, "scene_number": "1"})
     for scene in screenplay.scenes:
-        for line in scene.dialogue:
+        if scene.dialogue:
+            for line in scene.dialogue:
+                script.append({
+                    "speaker": line.character,
+                    "text": line.text,
+                    "voice": (voice_by_character or {}).get(line.character, default_character_voice),
+                    "scene_number": str(scene.number),
+                })
+        else:
             script.append({
-                "speaker": line.character,
-                "text": line.text,
-                "voice": (voice_by_character or {}).get(line.character, default_character_voice),
+                "speaker": "", "text": scene.visual_action,
+                "voice": narrator_voice, "scene_number": str(scene.number),
             })
     if screenplay.ending.strip():
-        script.append({"speaker": "", "text": screenplay.ending.strip(), "voice": narrator_voice})
+        script.append({"speaker": "", "text": screenplay.ending.strip(), "voice": narrator_voice, "scene_number": str(screenplay.scenes[-1].number)})
     if not script:
         raise ValueError("Screenplay contains no narration or dialogue to synthesize.")
 
     concat_entries: list[str] = []
     subtitle_cues: list[dict[str, Any]] = []
     manifest_segments: list[dict[str, Any]] = []
+    scene_ranges: dict[str, dict[str, float]] = {}
     cursor = 0.0
     for index, item in enumerate(script, start=1):
         target = segments_dir / f"line-{index:03d}.mp3"
@@ -113,11 +121,17 @@ async def generate_screenplay_audio(
             raise RuntimeError(f"Voice generation failed for script line {index}.")
         duration = _probe_duration(target, ffprobe)
         start, end = cursor, cursor + duration
+        scene_number = item["scene_number"]
+        scene_range = scene_ranges.setdefault(scene_number, {"start": start, "end": end})
+        scene_range["start"] = min(scene_range["start"], start)
+        scene_range["end"] = max(scene_range["end"], end)
         subtitle_cues.append({
-            "start": start, "end": end, "text": item["text"], "speaker": item["speaker"]
+            "start": start, "end": end, "text": item["text"],
+            "speaker": item["speaker"], "scene_number": scene_number,
         })
         manifest_segments.append({
-            "sequence": index, "speaker": item["speaker"], "text": item["text"],
+            "sequence": index, "scene_number": scene_number,
+            "speaker": item["speaker"], "text": item["text"],
             "voice": item["voice"], "path": str(target.resolve()),
             "start": start, "end": end, "duration_seconds": duration,
         })
@@ -141,6 +155,29 @@ async def generate_screenplay_audio(
     if not output_audio.is_file() or output_audio.stat().st_size == 0:
         raise RuntimeError("Final Tamil voice track was not created.")
     write_srt(subtitle_cues, subtitle_path)
+    scene_audio: list[dict[str, Any]] = []
+    for scene_number, bounds in sorted(scene_ranges.items(), key=lambda item: int(item[0])):
+        scene_start, scene_end = bounds["start"], bounds["end"]
+        scene_duration = max(0.01, scene_end - scene_start)
+        scene_audio_path = root / f"{screenplay.episode_id}-scene-{int(scene_number):03d}.mp3"
+        scene_subtitle_path = root / f"{screenplay.episode_id}-scene-{int(scene_number):03d}.srt"
+        _run([
+            ffmpeg, "-y", "-ss", f"{scene_start:.3f}", "-i", str(output_audio),
+            "-t", f"{scene_duration:.3f}", "-c:a", "libmp3lame", "-b:a", "192k",
+            str(scene_audio_path),
+        ])
+        scene_cues = [{
+            "start": cue["start"] - scene_start,
+            "end": cue["end"] - scene_start,
+            "text": cue["text"], "speaker": cue["speaker"],
+        } for cue in subtitle_cues if cue["scene_number"] == scene_number]
+        write_srt(scene_cues, scene_subtitle_path)
+        scene_audio.append({
+            "scene_number": int(scene_number),
+            "audio_path": str(scene_audio_path.resolve()),
+            "subtitle_path": str(scene_subtitle_path.resolve()),
+            "start": scene_start, "end": scene_end,
+        })
     manifest = {
         "schema_version": 1,
         "episode_id": screenplay.episode_id,
@@ -149,6 +186,7 @@ async def generate_screenplay_audio(
         "subtitle_path": str(subtitle_path.resolve()),
         "duration_seconds": cursor,
         "segments": manifest_segments,
+        "scene_audio": scene_audio,
         "limitations": [
             "Voice is neural TTS; review Tamil pronunciation, dialect, emotion and character differentiation in the final video.",
             "Character voices default to one configured Tamil voice unless voice_by_character is supplied.",

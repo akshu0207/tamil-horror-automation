@@ -145,11 +145,11 @@ class OpenAICompatibleProvider:
             "preserve character identities, relationships, world rules and canonical "
             "events; do not contradict or silently rewrite them. Use only canon facts "
             "relevant to this episode. Return "
-            "JSON only: hook, scenes, ending. Each scene must contain heading, "
+            "JSON only: hook, scenes, ending, next_week_teaser. Each scene must contain heading, "
             "visual_action, emotional_beat, camera_direction, sound_cues (array), "
             "dialogue (array of objects with character, text, delivery). Include "
-            "at least 4 substantial scenes, escalating conflict, visual storytelling, "
-            "distinct character reactions and a satisfying ending. All scenes, dialogue, "
+            "at least 5 substantial scenes, one distinct story part per weekday Short, escalating conflict, visual storytelling, "
+            "distinct character reactions, a satisfying ending, and a compelling next-week teaser that follows naturally from the cliffhanger. All scenes, dialogue, "
             "shot ideas and sound cues must be newly invented for this episode. Do not recreate, "
             "quote, paraphrase, trace, or closely echo any existing scene or screenplay. Do not "
             "imitate a named director's or writer's signature style. Do not add metadata."
@@ -178,7 +178,7 @@ class OpenAICompatibleProvider:
             screenplay = Screenplay(
                 episode_id=episode.episode_id, title=episode.title,
                 genre=episode.genre, language=episode.language,
-                hook=data["hook"], scenes=scenes, ending=data["ending"],
+                hook=data["hook"], scenes=scenes, ending=data["ending"], next_week_teaser=str(data.get("next_week_teaser") or ""),
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise RuntimeError(f"Creative API screenplay did not match the Director schema: {exc}") from exc

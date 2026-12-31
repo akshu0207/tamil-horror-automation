@@ -85,6 +85,7 @@ def test_ollama_provider_generates_tamil_screenplay():
     data = {
         "hook": "இரவு நேரத்தில் கதவு தானாகத் திறக்கிறது.",
         "ending": "அந்தக் குரல் மீண்டும் அவள் பெயரைச் சொல்கிறது.",
+        "next_week_teaser": "அடுத்த வாரம்: அந்தக் குரல் யாருடையது என்று தேவி கண்டுபிடிக்கிறாள்.",
         "scenes": [{
             "heading": "உள். பழைய வீடு - இரவு",
             "visual_action": "தேவி கதவின் அருகே நின்று கேட்கிறாள்.",
@@ -105,3 +106,4 @@ def test_ollama_provider_generates_tamil_screenplay():
     assert screenplay.language == "ta"
     assert len(screenplay.scenes) == 4
     assert screenplay.scenes[0].dialogue[0].text == "யார் அங்கே?"
+    assert screenplay.next_week_teaser.startswith("அடுத்த வாரம்")

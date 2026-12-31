@@ -53,6 +53,7 @@ class Screenplay:
     screenplay_id: str = field(default_factory=lambda: uuid4().hex)
     created_at: str = field(default_factory=utc_now)
     version: int = 1
+    next_week_teaser: str = ""
 
     def __post_init__(self) -> None:
         if not self.episode_id.strip() or not self.title.strip():

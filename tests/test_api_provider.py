@@ -58,6 +58,7 @@ def test_api_provider_expands_pitch_and_preserves_character_identity():
     data = {
         "hook": "A strange letter arrives.",
         "ending": "She chooses to tell the truth.",
+        "next_week_teaser": "The next letter has her name.",
         "scenes": [{
             "heading": "INT. HOME - NIGHT", "visual_action": "Anu opens the letter.",
             "emotional_beat": "Unease becomes resolve.",
@@ -69,6 +70,7 @@ def test_api_provider_expands_pitch_and_preserves_character_identity():
         screenplay = provider().generate_screenplay(pitch)
     assert screenplay.episode_id == pitch.episode_id
     assert screenplay.scenes[0].dialogue[0].character == "Anu"
+    assert screenplay.next_week_teaser == "The next letter has her name."
 
 
 def test_api_provider_rejects_unknown_screenplay_character():

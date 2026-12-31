@@ -153,10 +153,10 @@ class OllamaCreativeProvider:
             "scene purposes, visual action, emotionally specific performances, a meaningful reveal "
             "and a satisfying ending with an earned next-episode question. Keep supplied characters' "
             "identities and motivations. Treat supplied continuity as binding canon. Do not imitate, "
-            "quote, adapt or reskin existing works. Return JSON only with keys hook, scenes, ending. "
+            "quote, adapt or reskin existing works. Return JSON only with keys hook, scenes, ending, next_week_teaser. "
             "Each scene requires heading, visual_action, emotional_beat, camera_direction, "
             "sound_cues array, and dialogue array; each dialogue item requires character, text and "
-            "delivery. Return at least four substantial scenes. Write dialogue in Tamil script."
+            "delivery. Return at least five substantial scenes, one distinct story part for each weekday Short. Write dialogue in Tamil script."
         )
         user = json.dumps({
             "title": episode.title, "genre": episode.genre, "language": "Tamil",
@@ -181,7 +181,7 @@ class OllamaCreativeProvider:
             screenplay = Screenplay(
                 episode_id=episode.episode_id, title=episode.title,
                 genre=episode.genre, language="ta", hook=data["hook"],
-                scenes=scenes, ending=data["ending"],
+                scenes=scenes, ending=data["ending"], next_week_teaser=str(data.get("next_week_teaser") or ""),
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise RuntimeError(f"Ollama screenplay did not match the Director schema: {exc}") from exc

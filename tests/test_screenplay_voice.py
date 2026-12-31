@@ -68,6 +68,9 @@ def test_screenplay_voice_creates_audio_srt_and_voice_manifest(tmp_path, monkeyp
     manifest = json.loads(result["manifest_path"].read_text(encoding="utf-8"))
     assert manifest["duration_seconds"] == 5.9
     assert manifest["voice_provider"] == "edge-tts"
+    assert len(manifest["scene_audio"]) == 1
+    assert Path(manifest["scene_audio"][0]["audio_path"]).is_file()
+    assert Path(manifest["scene_audio"][0]["subtitle_path"]).is_file()
 
 
 def test_screenplay_voice_rejects_negative_pause(tmp_path):

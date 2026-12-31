@@ -358,6 +358,20 @@ voice manifest. It defaults to the Edge TTS Tamil female voice; a JSON voice map
 can assign a configured Tamil voice ID to individual character names. Review
 pronunciation, delivery and character differentiation in the final video.
 
+### Render the weekly videos
+
+After the clips and Tamil voice tracks are ready, render all five weekday Shorts
+and the weekend compilation from the same source footage. The rights file must
+contain a provenance/licence record for every imported Kling clip and generated
+audio file; the renderer fails closed if any required record is missing.
+
+```powershell
+python -m modules.production_manager.weekly_renderer --video-plan .\output\releases\weekly-video-plan.json --clip-manifest .\output\production\clip-manifest.json --voice-manifest .\output\audio\YOUR_EPISODE_ID-voice-manifest.json --rights-file .\config\rights\YOUR_EPISODE_ID.json
+```
+
+The renderer produces five vertical MP4 Shorts, one weekend compilation and a
+technical QC report. You review the completed videos; the tool does not publish.
+
 ### Kling manual clip handoff
 
 The Director CLI now exports a shot package with stable shot IDs as part of the

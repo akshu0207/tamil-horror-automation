@@ -18,7 +18,8 @@ def test_offline_provider_expands_pitch_into_structured_scenes(tmp_path):
 
     assert screenplay.episode_id == pitch.episode_id
     assert screenplay.title == pitch.title
-    assert len(screenplay.scenes) >= 3
+    assert len(screenplay.scenes) == 5
+    assert screenplay.next_week_teaser
     assert screenplay.scenes[0].dialogue
     assert all(scene.camera_direction and scene.sound_cues for scene in screenplay.scenes)
 
@@ -110,3 +111,30 @@ def test_engine_without_world_keeps_empty_continuity_context(tmp_path):
     provider = CapturingProvider()
     ScreenplayEngine(provider).create(pitch)
     assert provider.received_context == ""
+
+
+def test_engine_automatically_retries_screenplay_with_fewer_than_five_scenes(tmp_path):
+    pitch = make_pitch(tmp_path)
+    offline = OfflineScreenplayProvider()
+    full = offline.generate_screenplay(pitch)
+    from modules.director.screenplay import Screenplay
+    short = Screenplay(
+        episode_id=full.episode_id, title=full.title, genre=full.genre,
+        language=full.language, hook=full.hook, scenes=full.scenes[:4],
+        ending=full.ending, next_week_teaser=full.next_week_teaser,
+    )
+
+    class RetryingProvider:
+        calls = 0
+        contexts = []
+
+        def generate_screenplay(self, episode, *, continuity_context=""):
+            self.calls += 1
+            self.contexts.append(continuity_context)
+            return short if self.calls == 1 else offline.generate_screenplay(episode)
+
+    provider = RetryingProvider()
+    result = ScreenplayEngine(provider).create(pitch)
+    assert provider.calls == 2
+    assert len(result.scenes) == 5
+    assert "AUTOMATIC REWRITE REQUIRED" in provider.contexts[1]

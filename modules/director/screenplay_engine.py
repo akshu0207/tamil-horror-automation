@@ -115,16 +115,35 @@ class ScreenplayEngine:
             if self.continuity_store is None:
                 raise ValueError("A ContinuityStore is required when world_id is supplied.")
             continuity_context = self.continuity_store.build_context(world_id)
-        screenplay = self.provider.generate_screenplay(
-            episode, continuity_context=continuity_context
-        )
-        report = ScreenplayValidator().validate(
-            episode,
-            screenplay,
-            continuity_store=self.continuity_store,
-            world_id=world_id,
-        )
-        if not report.is_valid:
-            details = "; ".join(issue.message for issue in report.errors)
-            raise ValueError(f"Screenplay validation failed: {details}")
-        return screenplay
+        validator = ScreenplayValidator()
+        feedback = ""
+        last_errors: list[str] = []
+        for attempt in range(2):
+            screenplay = self.provider.generate_screenplay(
+                episode,
+                continuity_context=(continuity_context + feedback).strip(),
+            )
+            if screenplay.episode_id != episode.episode_id:
+                raise ValueError("Screenplay belongs to a different episode.")
+            report = validator.validate(
+                episode,
+                screenplay,
+                continuity_store=self.continuity_store,
+                world_id=world_id,
+            )
+            last_errors = [issue.message for issue in report.errors]
+            if len(screenplay.scenes) < 5:
+                last_errors.append(
+                    f"Weekly release requires at least five scenes; found {len(screenplay.scenes)}."
+                )
+            if not screenplay.next_week_teaser.strip():
+                last_errors.append("A Director-generated next_week_teaser is required for the serial release.")
+            if report.is_valid and len(screenplay.scenes) >= 5 and screenplay.next_week_teaser.strip():
+                return screenplay
+            feedback = (
+                "\n\nAUTOMATIC REWRITE REQUIRED. Do not ask for human approval. "
+                "Fix every validation issue and return at least five distinct scenes "
+                "for five sequential weekday Shorts. Issues: "
+                + "; ".join(last_errors)
+            )
+        raise ValueError("Screenplay automatic rewrite failed: " + "; ".join(last_errors))
