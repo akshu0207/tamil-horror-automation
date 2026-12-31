@@ -10,6 +10,14 @@ from modules.visual_engine.svg_provider import ProceduralSVGProvider
 
 
 @dataclass(frozen=True)
+class AnimationFrameSequence:
+    asset_key: str
+    frame_paths: list[str]
+    fps: int
+    duration_seconds: float
+
+
+@dataclass(frozen=True)
 class AnimationAsset:
     asset_key: str
     path: str
@@ -39,6 +47,48 @@ class CharacterAnimationEngine:
         if not slug:
             raise ValueError("Asset key cannot be converted to a safe filename.")
         return slug + ".animated.svg"
+
+    def create_frames(
+        self,
+        *,
+        asset_key: str,
+        character_name: str,
+        visual_identity: str,
+        output_directory: str | Path = "output/assets/animation_frames",
+        frame_count: int = 24,
+        fps: int = 12,
+        expression: str = "curious",
+        motion: str = "idle",
+    ) -> AnimationFrameSequence:
+        """Export a numbered sequence of static SVG frames for later rasterisation."""
+        if not asset_key.strip():
+            raise ValueError("Animation asset key is required.")
+        if frame_count < 2 or frame_count > 300:
+            raise ValueError("Frame count must be between 2 and 300.")
+        if fps < 1 or fps > 60:
+            raise ValueError("FPS must be between 1 and 60.")
+        root = Path(output_directory).expanduser().resolve()
+        root.mkdir(parents=True, exist_ok=True)
+        slug = self._filename(asset_key).replace(".animated.svg", "")
+        paths: list[str] = []
+        for index in range(frame_count):
+            svg = self.provider.create_character_frame(
+                character_name,
+                visual_identity,
+                frame_index=index,
+                frame_count=frame_count,
+                expression=expression,
+                motion=motion,
+            )
+            target = root / f"{slug}_{index + 1:04d}.svg"
+            target.write_text(svg, encoding="utf-8")
+            paths.append(str(target))
+        return AnimationFrameSequence(
+            asset_key=asset_key,
+            frame_paths=paths,
+            fps=fps,
+            duration_seconds=frame_count / fps,
+        )
 
     def create(
         self,
