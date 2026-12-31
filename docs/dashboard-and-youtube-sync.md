@@ -1,0 +1,81 @@
+# AI Director local dashboard and YouTube intelligence
+
+## Start the local Production Desk
+
+From the repository root:
+
+```powershell
+python -m modules.production_manager.dashboard
+```
+
+Open `http://127.0.0.1:8765` in your browser. The dashboard binds to loopback
+only. It displays production record counts and recent activity, lets you create
+a six-piece weekly calendar (five connected weekday Shorts and one weekend
+compilation), and lets you record a manually verified Kling balance.
+
+The weekly calendar reuses one footage-group ID across all six planned items.
+It does not assert that six uploads are affordable: the credit planner remains
+the authority for generation capacity. No footage is generated or published.
+
+Stop the dashboard with Ctrl+C.
+
+## YouTube read-only sync
+
+The API adapter and sync service support channel video inventory, public
+statistics, owner-only Analytics metrics, optional public published comments,
+format-matched peer comparisons, and a JSON report. The service is deliberately
+read-only.
+
+1. Create a Google Cloud project and enable YouTube Data API v3 and YouTube
+   Analytics API.
+2. Create a Desktop OAuth client and save it as
+   `secrets/youtube-client-secret.json`.
+3. Optionally create a Data API key for reading public published comments.
+   Put it in a local `.env` file as `YOUTUBE_API_KEY=...`.
+4. Install the optional dependencies:
+
+   ```powershell
+   pip install -r requirements-youtube.txt
+   ```
+
+5. Run an explicit sync (first run opens Google OAuth consent):
+
+   ```powershell
+   python -m modules.production_manager.youtube_cli --start-date 2026-12-01 --end-date 2026-12-31
+   ```
+
+   Set dates to the reporting window you actually want. The example dates are
+   illustrative. To skip comments, pass `--comments-limit 0`. Comments use a
+   separate API key; OAuth is not expanded to comment moderation scopes.
+
+6. Review `output/youtube/latest-sync.json` and the persisted local database.
+
+The sync defaults to the latest 30 channel videos and fetches comments for at
+most five videos when a public API key is configured. This is intentionally
+bounded to control API quota. Increase limits only after checking current
+Google quota costs and channel size.
+
+## How diagnosis works
+
+- Videos are classified as Shorts (duration at or below 60 seconds) or long-form.
+- Average viewed percentage is compared only when at least three peer videos
+  of the same format have Analytics data for the same date range.
+- The current adapter does not populate thumbnail impressions or CTR. It must
+  not label missing Shorts impressions as a thumbnail failure.
+- Public counters and owner-only Analytics data are stored as separate sources.
+- Comment themes are transparent Tamil/English keyword heuristics, not AI
+  sentiment analysis. Read the original comments before changing a story.
+- Analytics may be delayed. Recent results are provisional and should not be
+  treated as final performance.
+
+## Privacy, quota and safety
+
+- OAuth token and client-secret files stay local and are ignored by Git.
+- The report can contain video titles and public comment text. Treat it as
+  personal channel data; do not commit or share it without reviewing it.
+- Sync is manual and read-only. There is no automatic comment reply, moderation,
+  upload, schedule, or publish action.
+- The sync writes a local report and SQLite records; it does not send channel
+  content to an external AI model.
+- Google API quotas, available metrics, access and data processing delays are
+  governed by the current Google/YouTube project settings and policies.
