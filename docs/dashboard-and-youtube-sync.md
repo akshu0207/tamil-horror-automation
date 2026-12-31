@@ -11,10 +11,10 @@ python -m modules.production_manager.dashboard
 Open `http://127.0.0.1:8765` in your browser. The dashboard binds to loopback
 only. It displays production record counts and recent activity, lets you create
 a six-piece weekly calendar (five connected weekday Shorts and one weekend
-compilation), record a manually verified Kling balance, register existing local
+compilation), estimate shots and credits, record a manually verified Kling balance, register existing local
 media with SHA-256 provenance, and request/decide human generation approvals.
 
-The weekly calendar reuses one footage-group ID across all six planned items.
+The weekly calendar reuses one footage-group ID across all six planned items. Enter optional shot estimates one per line as `shot-key | description | credits`; the dashboard stores them for approval and later generation tracking.
 It does not assert that six uploads are affordable: the credit planner remains
 the authority for generation capacity. No footage is generated or published.
 
