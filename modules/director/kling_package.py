@@ -4,10 +4,11 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
+import argparse, Iterable
 
 from modules.director.character_consistency import CharacterConsistencyEngine
-from modules.director.character_profiles import CharacterProfile
+from modules.director.character_profiles import CharacterProfile, load_character_profile
 
 
 @dataclass(frozen=True)
@@ -131,3 +132,39 @@ class KlingPackageBuilder:
                 "No credits are spent by this exporter."
             ),
         )
+
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Export a manual-import Kling shot package; no credits are spent."
+    )
+    parser.add_argument("--character", default="aathirai")
+    parser.add_argument("--episode-id", required=True)
+    parser.add_argument("--scenes", required=True, help="UTF-8 JSON file containing a scenes array")
+    parser.add_argument("--output", default="output/kling/kling_package.json")
+    parser.add_argument("--reference-image", help="Optional path to the approved original reference image")
+    parser.add_argument("--duration", type=int, choices=(5, 10), default=5)
+    args = parser.parse_args()
+
+    scene_file = Path(args.scenes).expanduser()
+    payload = json.loads(scene_file.read_text(encoding="utf-8-sig"))
+    if not isinstance(payload, dict) or not isinstance(payload.get("scenes"), list):
+        raise ValueError("Scenes file must be a JSON object containing a scenes array.")
+    profile = load_character_profile(args.character)
+    package = KlingPackageBuilder().build(
+        profile,
+        episode_id=args.episode_id,
+        scenes=payload["scenes"],
+        reference_image=args.reference_image,
+        duration_seconds=args.duration,
+    )
+    output = package.write_json(args.output)
+    print(f"KLING PACKAGE EXPORTED: {output}")
+    print(f"SHOTS: {len(package.shots)}")
+    print(f"REFERENCE IMAGE: {package.reference_image_status}")
+    print("No Kling credits were spent.")
+
+
+if __name__ == "__main__":
+    main()
