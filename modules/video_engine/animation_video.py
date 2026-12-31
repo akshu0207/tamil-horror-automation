@@ -108,10 +108,10 @@ class PillowCharacterFrameRasterizer:
         if is_afraid:
             ellipse((294, shifted(395), 346, shifted(445)), (81, 46, 44, 255))
         elif is_happy:
-            draw.arc((p(280, shifted(370)), p(360, shifted(455))), 10, 170,
+            draw.arc((*p(280, shifted(370)), *p(360, shifted(455))), 10, 170,
                      fill=(81, 46, 44, 255), width=max(2, round(7*sx)))
         elif is_sad:
-            draw.arc((p(280, shifted(390)), p(360, shifted(450))), 190, 350,
+            draw.arc((*p(280, shifted(390)), *p(360, shifted(450))), 190, 350,
                      fill=(81, 46, 44, 255), width=max(2, round(7*sx)))
         else:
             draw.line((p(290, shifted(410)), p(350, shifted(410))),
