@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from modules.director.asset_manager import AssetProductionManager
+from modules.director.character_profiles import CharacterProfile
 from modules.director.core import DirectorCore
 from modules.director.direction_engine import SceneDirectionEngine
 from modules.director.models import EpisodePitch
@@ -67,6 +68,7 @@ class AutonomousProductionOrchestrator:
         asset_base: str = ".",
         visual_engine: VisualAssetEngine | None = None,
         visual_output_directory: str = "output/assets/visuals",
+        lead_character_profile: CharacterProfile | None = None,
     ) -> None:
         self.director = director
         self.screenplay_engine = screenplay_engine
@@ -77,6 +79,7 @@ class AutonomousProductionOrchestrator:
         self.asset_base = asset_base
         self.visual_engine = visual_engine
         self.visual_output_directory = visual_output_directory
+        self.lead_character_profile = lead_character_profile
 
     def run(self, *, world_id: str | None = None) -> ProductionRun:
         stages: list[StageResult] = []
@@ -91,6 +94,13 @@ class AutonomousProductionOrchestrator:
 
         try:
             episode = self.director.create_next_pitch()
+            if self.lead_character_profile is not None:
+                episode = self.lead_character_profile.apply_to_episode(episode)
+                stages.append(StageResult(
+                    "character_binding", "completed",
+                    f"{self.lead_character_profile.canonical_name} "
+                    f"({self.lead_character_profile.character_id}) bound as lead",
+                ))
             stages.append(StageResult("concept", "completed", episode.title))
         except Exception as exc:
             return failed("concept", exc)
