@@ -100,14 +100,16 @@ def test_finalizer_waits_for_truthful_rights_metadata_then_requests_final_review
         week_start=date(2027, 1, 4), database=tmp_path / "production.db",
         output_directory=output,
     )
-    assert first["status"] == "awaiting_rights_metadata"
+    assert first["status"] == "awaiting_source_policy"
     template = json.loads(Path(first["rights_template"]).read_text(encoding="utf-8"))
-    assert len(template["assets"]) == 11
-    for record in template["assets"]:
+    assert set(template["sources"]) == {"kling_manual", "edge_tts"}
+    for source_id, record in template["sources"].items():
         record.update({
-            "rights_basis": "original",
-            "creator": "Test production team",
-            "creation_method": "Test fixture only; not a real-world rights assertion.",
+            "reviewed_for_monetized_youtube": True,
+            "rights_basis": "licensed",
+            "creator": "Test fixture provider",
+            "license_name": "Test fixture terms",
+            "license_url": "https://example.org/test-terms",
         })
     rights_file.write_text(json.dumps(template), encoding="utf-8")
 

@@ -101,3 +101,40 @@ def test_duplicate_asset_records_are_rejected(tmp_path):
     }
     with pytest.raises(ValueError, match="Duplicate asset rights entry"):
         validate_production_assets([record, record], [image], base=tmp_path)
+
+
+
+def test_reusable_source_policy_expands_to_each_asset(tmp_path):
+    from modules.director.rights_gate import expand_source_policies
+
+    clip = tmp_path / "clip.mp4"
+    voice = tmp_path / "voice.mp3"
+    clip.touch()
+    voice.touch()
+    assets = [
+        {"path": str(clip), "media_type": "video", "source_id": "kling_manual"},
+        {"path": str(voice), "media_type": "audio", "source_id": "edge_tts"},
+    ]
+    policy = {
+        key: {
+            "reviewed_for_monetized_youtube": True,
+            "rights_basis": "licensed",
+            "creator": "Provider",
+            "license_name": "Reviewed provider terms",
+            "license_url": "https://example.org/terms",
+        }
+        for key in ("kling_manual", "edge_tts")
+    }
+    records = expand_source_policies(assets, policy)
+    assert [record["path"] for record in records] == [str(clip), str(voice)]
+    assert all(record["rights_basis"] == "licensed" for record in records)
+
+
+def test_reusable_source_policy_fails_closed_until_reviewed():
+    from modules.director.rights_gate import expand_source_policies
+
+    with pytest.raises(ValueError, match="not been reviewed"):
+        expand_source_policies(
+            [{"path": "clip.mp4", "media_type": "video", "source_id": "kling_manual"}],
+            {"kling_manual": {"reviewed_for_monetized_youtube": False}},
+        )

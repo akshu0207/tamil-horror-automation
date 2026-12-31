@@ -84,3 +84,29 @@ def validate_production_assets(
             "Production blocked: rights metadata missing for: " + ", ".join(missing)
         )
     return [by_path[str(path.resolve())] for path in required_paths]
+
+
+def expand_source_policies(source_assets: list[dict[str, Any]], policies: dict[str, Any]) -> list[dict[str, Any]]:
+    """Apply one reviewed provider policy to all assets from that source.
+
+    This validates declarations; it cannot independently establish legal clearance.
+    """
+    if not isinstance(source_assets, list) or not isinstance(policies, dict):
+        raise ValueError("Source assets and source policies must be structured lists/objects.")
+    records: list[dict[str, Any]] = []
+    for asset in source_assets:
+        if not isinstance(asset, dict):
+            raise ValueError("Each source asset must be an object.")
+        source_id = _required(asset, "source_id", "unknown")
+        policy = policies.get(source_id)
+        if not isinstance(policy, dict):
+            raise ValueError(f"Missing reusable rights policy for source '{source_id}'.")
+        if policy.get("reviewed_for_monetized_youtube") is not True:
+            raise ValueError(f"Source policy '{source_id}' has not been reviewed for monetized YouTube use.")
+        record = {
+            "path": _required(asset, "path", source_id),
+            "media_type": _required(asset, "media_type", source_id),
+            **policy,
+        }
+        records.append(validate_asset_record(record))
+    return records

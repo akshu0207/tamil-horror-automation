@@ -366,18 +366,22 @@ captions, creates five weekday Shorts plus one weekend compilation, renders
 vertical MP4s, runs technical QC and requests final-video review. It reuses
 existing valid voice manifests when rerun. It does not upload or schedule videos.
 
-On the first run, if the rights file is absent or incomplete, the finalizer
-writes a rights template under `output/production/` and stops before rendering.
-Fill every record truthfully with the actual creator, tool/model, licence or
-other applicable rights evidence, then rerun. The gate checks metadata and file
-coverage; it cannot independently prove that a licence claim is true.
+On the first run, if the reusable source-policy file is absent or incomplete, the finalizer
+writes a template under `output/production/` with one entry per external source
+(currently Kling manual downloads and Edge TTS), rather than one entry per file.
+Review each provider's current terms once for monetized YouTube use, then record
+the actual rights basis, creator, and licence/evidence in that source entry.
+Reuse the same policy file for later episodes. The gate applies those reviewed
+source policies to each derived asset and checks file coverage; it cannot
+independently prove that a licence claim is true. Never mark a source reviewed
+unless you have checked the provider terms and confirmed your intended use.
 
 ### Render the weekly videos
 
 After the clips and Tamil voice tracks are ready, render all five weekday Shorts
-and the weekend compilation from the same source footage. The rights file must
-contain a provenance/licence record for every imported Kling clip and generated
-audio file; the renderer fails closed if any required record is missing.
+and the weekend compilation from the same source footage. The finalizer expands the reusable, reviewed source policies into per-file
+provenance records before rendering; it fails closed if a source policy is
+missing, unreviewed, or lacks evidence.
 
 ```powershell
 python -m modules.production_manager.weekly_renderer --video-plan .\output\releases\weekly-video-plan.json --clip-manifest .\output\production\clip-manifest.json --voice-manifest .\output\audio\YOUR_EPISODE_ID-voice-manifest.json --rights-file .\config\rights\YOUR_EPISODE_ID.json

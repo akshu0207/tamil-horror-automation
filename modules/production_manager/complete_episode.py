@@ -178,9 +178,11 @@ def complete_episode(
             "next_action": "Correct the rights records for every path in the generated template, then rerun this command.",
         }
 
+    resolved_rights_path = root / "production" / (screenplay.episode_id + "-resolved-rights.json")
+    resolved_rights_path.write_text(json.dumps({"assets": records}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     render_report = render_weekly_release(
         release_files["video_plan"], clip_manifest_path,
-        audio_result["manifest_path"], rights_path, render_directory,
+        audio_result["manifest_path"], resolved_rights_path, render_directory,
     )
     approval_targets: list[str] = []
     if render_report["all_technical_qc_passed"]:
