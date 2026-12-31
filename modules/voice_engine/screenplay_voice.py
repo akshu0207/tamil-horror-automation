@@ -184,7 +184,7 @@ async def generate_screenplay_audio(
         "voice_provider": "edge-tts",
         "audio_path": str(output_audio.resolve()),
         "subtitle_path": str(subtitle_path.resolve()),
-        "duration_seconds": cursor,
+        "duration_seconds": round(cursor, 3),
         "segments": manifest_segments,
         "scene_audio": scene_audio,
         "limitations": [

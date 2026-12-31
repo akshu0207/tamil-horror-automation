@@ -96,7 +96,9 @@ def test_orchestrator_generates_visual_assets_before_final_asset_audit(tmp_path)
     assert result.visual_report.generated
     assert result.stages[-1].name == "asset_audit"
     assert result.status == "awaiting_assets"
-    assert result.asset_audit["ready_count"] > 0
+    assert result.asset_audit["ready_count"] == 0
+    assert len(result.asset_audit["not_approved"]) == len(result.visual_report.generated)
+    assert all(manager.get(key)["status"] == "placeholder" for key in result.visual_report.generated)
     assert result.asset_audit["missing"]
     assert result.to_dict()["visual_report"]["generated"] == result.visual_report.generated
 

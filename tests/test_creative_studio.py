@@ -12,7 +12,8 @@ def test_creative_brief_contains_scene_cards_and_serial_arc(tmp_path):
     assert len(brief["scene_cards"]) == len(screenplay.scenes)
     assert brief["opening_hook"] == screenplay.hook
     assert brief["suspense_and_serial_arc"]["ending_bridge"] == screenplay.ending
-    assert brief["human_review_required"] is True
+    # Creative preparation is autonomous; the only human checkpoint is final-video review.
+    assert brief["human_review_required"] is False
 
 
 def test_creative_brief_preserves_canonical_character_guardrails(tmp_path):
