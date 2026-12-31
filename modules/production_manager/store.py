@@ -196,6 +196,8 @@ class ProductionStore:
             return int(cur.lastrowid)
 
     def request_approval(self, action_type: str, target_key: str, note: str = "") -> int:
+        if not action_type.strip() or not target_key.strip():
+            raise ValueError("action_type and target_key are required.")
         with self._connect() as db:
             cur = db.execute(
                 """INSERT INTO approvals(action_type, target_key, status, note)
@@ -277,6 +279,19 @@ class ProductionStore:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def list_content_items(self, limit: int = 100) -> list[dict[str, Any]]:
+        if limit < 1:
+            raise ValueError("limit must be at least 1.")
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT c.id, c.content_key, c.content_type, c.title, c.publish_date,
+                          c.status, c.source_footage_group, e.episode_key
+                   FROM content_items c JOIN episodes e ON e.id=c.episode_id
+                   ORDER BY c.publish_date, c.id LIMIT ?""",
+                (limit,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def list_approvals(self, limit: int = 100) -> list[dict[str, Any]]:
         if limit < 1:
             raise ValueError("limit must be at least 1.")
@@ -302,6 +317,7 @@ class ProductionStore:
             return {
                 "counts": counts,
                 "episodes": self.list_episodes(20),
+                "content_schedule": self.list_content_items(50),
                 "approvals": self.list_approvals(20),
                 "latest_budget": dict(budget) if budget else None,
                 "recent_events": [
