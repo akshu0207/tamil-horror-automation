@@ -1,5 +1,6 @@
 from modules.director.asset_manager import AssetProductionManager
 from modules.director.core import DirectorCore, OfflineConceptProvider
+from modules.director.character_profiles import load_character_profile
 from modules.director.memory import DirectorMemory
 from modules.director.narrative_review import NarrativeReviewReport, ReviewFinding
 from modules.director.orchestrator import AutonomousProductionOrchestrator
@@ -93,3 +94,19 @@ def test_orchestrator_generates_visual_assets_before_final_asset_audit(tmp_path)
     assert result.asset_audit["ready_count"] > 0
     assert result.asset_audit["missing"]
     assert result.to_dict()["visual_report"]["generated"] == result.visual_report.generated
+
+
+def test_orchestrator_binds_configured_character_before_screenplay(tmp_path):
+    profile = load_character_profile("aathirai")
+    result = make_orchestrator(tmp_path, lead_character_profile=profile).run()
+
+    assert result.episode.characters[0].character_id == "aathirai"
+    assert result.episode.characters[0].name == "ஆதிரை"
+    assert result.screenplay is not None
+    assert all(
+        line.character == "ஆதிரை"
+        for scene in result.screenplay.scenes
+        for line in scene.dialogue
+    )
+    assert any(stage.name == "character_binding" for stage in result.stages)
+    assert result.direction.scenes[0].performances[0].character == "ஆதிரை"
