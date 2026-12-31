@@ -83,7 +83,7 @@ planned agent workflow, boundaries, and next milestones.
 ## Cost and privacy principles
 
 - Local-first development and SQLite storage.
-- No cloud database or paid API is introduced by the Director.
+- No cloud database or paid API is called by default; hosted API use is opt-in and may cost money.
 - External model and media-generation providers must be explicitly configured.
 - No silent paid calls or automatic publishing.
 - Keep generated videos and local databases out of Git; preserve source code,
