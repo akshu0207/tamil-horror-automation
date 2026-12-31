@@ -104,6 +104,9 @@ class AssetProductionManager:
             if item["status"] == "rejected":
                 rejected.append(requirement.asset_key)
                 continue
+            if item["asset_type"] != requirement.asset_type:
+                invalid.append(requirement.asset_key)
+                continue
             path = Path(item["path"]).expanduser()
             resolved = path if path.is_absolute() else root / path
             if not resolved.is_file():
