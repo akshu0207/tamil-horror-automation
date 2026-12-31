@@ -47,6 +47,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <body><main>
 <div class="top"><div><div class="eyebrow">AI Director · Studio Operations</div><h1>Production Desk</h1><p class="sub">Plan, track and review your Tamil horror releases.</p></div><div class="pill">LOCAL · READ / PLAN ONLY</div></div>
 <div class="grid" id="metrics"><div class="card">Loading production data…</div></div>
+<section class="card section"><h2>Weekly release calendar</h2><div id="schedule" class="muted">No releases planned yet.</div></section>
 <div class="cols section">
 <section class="card"><h2>Create a weekly release plan</h2>
 <form id="releaseForm">
@@ -97,6 +98,7 @@ el('metrics').innerHTML=[
 ['Approvals',c.approvals],['Generation records',c.generations],['Imported footage',c.footage_assets]
 ].map(([k,v])=>'<div class="card"><div class="muted">'+k+'</div><div class="metric">'+v+'</div></div>').join('');
 const b=d.latest_budget; if(b){el('metrics').innerHTML+='<div class="card" style="grid-column:1/-1"><div class="muted">Latest manually verified Kling balance</div><div class="metric">'+b.credits_granted+' credits</div><div class="muted">'+b.month+' · expires '+(b.credits_expire_on||'not recorded')+' · reserve '+b.reserve_percent+'%</div></div>'}
+el('schedule').innerHTML=d.content_schedule.length?d.content_schedule.map(item=>'<div class="event"><strong>'+safe(item.publish_date||'Date not set')+' · '+safe(item.content_type)+' · '+safe(item.title)+'</strong><small>'+safe(item.episode_key)+' · '+safe(item.status)+' · footage '+safe(item.source_footage_group)+'</small></div>').join(''):'<div class="empty">No releases planned yet.</div>';
 el('assetEpisode').innerHTML=d.episodes.length?d.episodes.map(ep=>'<option value="'+ep.id+'">'+safe(ep.episode_key)+' · '+safe(ep.title)+'</option>').join(''):'<option value="">Create an episode first</option>';
 el('approvalList').innerHTML=d.approvals.length?d.approvals.map(a=>'<div class="event"><strong>'+safe(a.action_type)+' · '+safe(a.target_key)+' · '+safe(a.status)+'</strong>'+(a.status==='pending'?'<button type="button" data-approval="approve" data-kind="'+safe(a.action_type)+'" data-target="'+safe(a.target_key)+'">Approve</button> <button type="button" data-approval="reject" data-kind="'+safe(a.action_type)+'" data-target="'+safe(a.target_key)+'">Reject</button>':'')+'</div>').join(''):'<div class="empty">No approval requests yet.</div>';
 const y=d.youtube; const last=y.last_sync; el('youtubeSummary').innerHTML=last?('<strong>'+y.videos_stored+' videos · '+y.comments_stored+' comments stored</strong><div class="muted">Last sync: '+safe(last.completed_at)+' · '+safe(last.channel_title)+'</div>'):'No channel sync yet. Run the read-only YouTube sync to populate this section.';
@@ -202,7 +204,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     verified=True, notes="Entered manually in local dashboard",
                 )
                 self._send(201, {"budget_id": budget_id})
-        except (ValueError, TypeError, KeyError) as exc:
+        except (ValueError, TypeError, KeyError, FileNotFoundError) as exc:
             self._send(400, {"error": str(exc)})
         except Exception as exc:
             self._send(500, {"error": f"Unable to save record: {exc}"})
