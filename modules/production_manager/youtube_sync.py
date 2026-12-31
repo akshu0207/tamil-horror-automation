@@ -40,7 +40,8 @@ def classify_format(duration: str) -> str:
     seconds = duration_seconds(duration)
     if seconds is None:
         return "unknown"
-    # Duration is only a candidate signal; aspect ratio is not returned by this API.\n    return "short_candidate" if seconds <= 180 else "long_candidate"
+    # Duration is only a candidate signal; aspect ratio is not returned by this API.
+    return "short_candidate" if seconds <= 180 else "long_candidate"
 
 
 def _metric_row(report: dict[str, Any]) -> dict[str, Any]:
@@ -83,7 +84,10 @@ class YouTubeSyncStore:
                 author TEXT NOT NULL, text TEXT NOT NULL, published_at TEXT NOT NULL,
                 like_count INTEGER NOT NULL DEFAULT 0, parent_id TEXT
             );
-            CREATE TABLE IF NOT EXISTS youtube_channel_reports (\n                id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, report_json TEXT NOT NULL\n            );\n            CREATE TABLE IF NOT EXISTS youtube_sync_runs (
+            CREATE TABLE IF NOT EXISTS youtube_channel_reports (
+                id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, report_json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS youtube_sync_runs (
                 id INTEGER PRIMARY KEY, channel_id TEXT NOT NULL, channel_title TEXT NOT NULL,
                 started_at TEXT NOT NULL, completed_at TEXT NOT NULL, videos_synced INTEGER NOT NULL,
                 comments_synced INTEGER NOT NULL, warnings_json TEXT NOT NULL
@@ -153,10 +157,12 @@ class YouTubeSyncStore:
         with self._connect() as db:
             video_count = db.execute("SELECT COUNT(*) FROM youtube_videos").fetchone()[0]
             comment_count = db.execute("SELECT COUNT(*) FROM youtube_comments").fetchone()[0]
-            run = db.execute("SELECT * FROM youtube_sync_runs ORDER BY id DESC LIMIT 1").fetchone()\n            report = db.execute("SELECT report_json FROM youtube_channel_reports ORDER BY id DESC LIMIT 1").fetchone()
+            run = db.execute("SELECT * FROM youtube_sync_runs ORDER BY id DESC LIMIT 1").fetchone()
+            report = db.execute("SELECT report_json FROM youtube_channel_reports ORDER BY id DESC LIMIT 1").fetchone()
         return {
             "videos_stored": video_count, "comments_stored": comment_count,
-            "last_sync": dict(run) if run else None,\n            "latest_report": json.loads(report["report_json"]) if report else None,
+            "last_sync": dict(run) if run else None,
+            "latest_report": json.loads(report["report_json"]) if report else None,
         }
 
 
