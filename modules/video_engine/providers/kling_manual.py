@@ -45,6 +45,7 @@ class KlingManualProvider:
             scenes=request.scenes,
             reference_image=request.reference_image,
             duration_seconds=request.duration_seconds,
+            character_profiles=request.character_profiles,
         )
         artifact = package.write_json(request.output_path)
         job_id = f"{self.provider_id}:{request.episode_id}:{uuid4().hex}"

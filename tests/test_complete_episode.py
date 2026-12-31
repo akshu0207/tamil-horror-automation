@@ -1,0 +1,150 @@
+import json
+from datetime import date
+from pathlib import Path
+
+from modules.production_manager.complete_episode import complete_episode
+from modules.production_manager.store import ProductionStore
+
+
+def make_inputs(tmp_path):
+    episode_id = "episode-finalize-001"
+    screenplay = {
+        "episode_id": episode_id, "title": "இரவு வீடு", "genre": "horror",
+        "language": "ta", "hook": "அந்த வீட்டில் யாரோ காத்திருந்தார்கள்.",
+        "ending": "ஐந்தாவது கதவுக்குப் பின்னால் யாரோ அவளை அழைத்தார்கள்.",
+        "next_week_teaser": "அடுத்த வாரம்: அந்தக் குரலின் ரகசியம் வெளிவரும்.",
+        "scenes": [
+            {
+                "number": n, "heading": f"உள். வீடு - காட்சி {n}",
+                "visual_action": f"ஆதிரை தடயம் {n}ஐ பார்க்கிறாள்.",
+                "emotional_beat": f"பயம் {n} அதிகரிக்கிறது.",
+                "camera_direction": "மெதுவான நெருக்கக் காட்சி.",
+                "sound_cues": ["மெல்லிய காற்றின் சத்தம்"],
+                "dialogue": [{"character": "ஆதிரை", "text": f"என்ன இது {n}?", "delivery": "கிசுகிசுப்பாக"}],
+            } for n in range(1, 6)
+        ],
+    }
+    artifact = tmp_path / "production.json"
+    artifact.write_text(json.dumps({
+        "run": {
+            "episode": {
+                "episode_id": episode_id, "title": "இரவு வீடு",
+                "logline": "ஒரு பழைய வீட்டின் ரகசியம்.",
+                "characters": [{"name": "ஆதிரை"}],
+            },
+            "screenplay": screenplay,
+        }
+    }, ensure_ascii=False), encoding="utf-8")
+    package = tmp_path / "kling-package.json"
+    package.write_text(json.dumps({
+        "episode_id": episode_id,
+        "shots": [
+            {"shot_id": f"scene-{n:03d}-shot-001", "duration_seconds": 5}
+            for n in range(1, 6)
+        ],
+    }), encoding="utf-8")
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    for n in range(1, 6):
+        (inbox / f"scene-{n:03d}-shot-001.mp4").write_bytes(f"clip-{n}".encode())
+    return artifact, package, inbox, episode_id
+
+
+def install_fake_voice(monkeypatch, tmp_path, episode_id):
+    import modules.production_manager.complete_episode as pipeline
+    audio_root = tmp_path / "output" / "audio" / episode_id
+    audio_root.mkdir(parents=True)
+    master = audio_root / "master.mp3"
+    subtitles = audio_root / "master.srt"
+    master.write_bytes(b"master-audio")
+    subtitles.write_text("1\n00:00:00,000 --> 00:00:01,000\nவணக்கம்\n", encoding="utf-8")
+    scene_audio = []
+    segments = []
+    for n in range(1, 6):
+        path = audio_root / f"scene-{n}.mp3"
+        path.write_bytes(f"voice-{n}".encode())
+        scene_audio.append({
+            "scene_number": n, "audio_path": str(path.resolve()),
+            "start": float(n - 1), "end": float(n),
+        })
+        segments.append({
+            "scene_number": n, "start": float(n - 1),
+            "end": float(n) - 0.1, "text": f"வரி {n}", "speaker": "ஆதிரை",
+        })
+    manifest = audio_root / f"{episode_id}-voice-manifest.json"
+    manifest.write_text(json.dumps({
+        "episode_id": episode_id, "audio_path": str(master.resolve()),
+        "subtitle_path": str(subtitles.resolve()), "scene_audio": scene_audio,
+        "segments": segments,
+    }, ensure_ascii=False), encoding="utf-8")
+
+    def fake_voice(*args, **kwargs):
+        return {
+            "audio_path": master, "subtitle_path": subtitles,
+            "manifest_path": manifest,
+        }
+
+    monkeypatch.setattr(pipeline, "generate_screenplay_audio_sync", fake_voice)
+
+
+def test_finalizer_waits_for_truthful_rights_metadata_then_requests_final_review(tmp_path, monkeypatch):
+    import modules.production_manager.complete_episode as pipeline
+
+    artifact, package, inbox, episode_id = make_inputs(tmp_path)
+    install_fake_voice(monkeypatch, tmp_path, episode_id)
+    output = tmp_path / "output"
+    rights_file = tmp_path / "rights.json"
+
+    first = complete_episode(
+        artifact, package, kling_inbox=inbox, rights_file=rights_file,
+        week_start=date(2027, 1, 4), database=tmp_path / "production.db",
+        output_directory=output,
+    )
+    assert first["status"] == "awaiting_rights_metadata"
+    template = json.loads(Path(first["rights_template"]).read_text(encoding="utf-8"))
+    assert len(template["assets"]) == 11
+    for record in template["assets"]:
+        record.update({
+            "rights_basis": "original",
+            "creator": "Test production team",
+            "creation_method": "Test fixture only; not a real-world rights assertion.",
+        })
+    rights_file.write_text(json.dumps(template), encoding="utf-8")
+
+    monkeypatch.setattr(pipeline, "render_weekly_release", lambda *a, **k: {
+        "all_technical_qc_passed": True,
+        "shorts": [{"content_key": f"short-{n}"} for n in range(1, 6)],
+        "compilation": {"content_key": "weekend-full"},
+        "report_path": "render-report.json",
+    })
+    result = complete_episode(
+        artifact, package, kling_inbox=inbox, rights_file=rights_file,
+        week_start=date(2027, 1, 4), database=tmp_path / "production.db",
+        output_directory=output,
+    )
+
+    assert result["status"] == "awaiting_final_video_review"
+    assert result["audio"]["reused"] is True
+    assert len(result["pending_youtube_approval_targets"]) == 6
+    store = ProductionStore(tmp_path / "production.db")
+    assert store.approval_status("youtube_upload", "episode-finalize-001-short-01") == "pending"
+    assert store.approval_status("youtube_upload", "episode-finalize-001-weekend-compilation") == "pending"
+    assert Path(result["report_path"]).is_file()
+    assert "No video has been uploaded" in result["publishing_note"]
+
+
+def test_finalizer_reports_missing_kling_shots_without_generating_voice(tmp_path, monkeypatch):
+    import modules.production_manager.complete_episode as pipeline
+
+    artifact, package, inbox, episode_id = make_inputs(tmp_path)
+    (inbox / "scene-005-shot-001.mp4").unlink()
+    monkeypatch.setattr(
+        pipeline, "generate_screenplay_audio_sync",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("voice should not start")),
+    )
+    result = complete_episode(
+        artifact, package, kling_inbox=inbox, rights_file=tmp_path / "rights.json",
+        database=tmp_path / "production.db", output_directory=tmp_path / "output",
+    )
+    assert result["status"] == "waiting_for_kling_clips"
+    assert result["missing_shot_ids"] == ["scene-005-shot-001"]

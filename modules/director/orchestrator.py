@@ -1,13 +1,17 @@
 """End-to-end orchestration of the Director's planning stages."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
+import json
 import re
 from typing import Any
 
 from modules.director.asset_manager import AssetProductionManager
-from modules.director.character_profiles import CharacterProfile, resolve_character_reference_path
+from modules.director.character_profiles import (
+    CharacterProfile, load_character_profile, resolve_character_reference_path,
+    save_generated_character_profile,
+)
 from modules.director.core import DirectorCore
 from modules.director.creative_studio import build_creative_studio_brief
 from modules.director.direction_engine import SceneDirectionEngine
@@ -78,6 +82,7 @@ class AutonomousProductionOrchestrator:
         animation_registry: AnimationProviderRegistry | None = None,
         animation_output_directory: str = "output/kling",
         animation_duration_seconds: int = 5,
+        character_profile_directory: str = "config/characters/generated",
     ) -> None:
         self.director = director
         self.screenplay_engine = screenplay_engine
@@ -94,6 +99,35 @@ class AutonomousProductionOrchestrator:
         if animation_duration_seconds not in {5, 10}:
             raise ValueError("Animation duration must be 5 or 10 seconds.")
         self.animation_duration_seconds = animation_duration_seconds
+        self.character_profile_directory = Path(character_profile_directory)
+
+    def _bind_persisted_character_profiles(self, episode: EpisodePitch) -> EpisodePitch:
+        """Reuse generated character bibles by stable ID or exact canonical name."""
+        roots = (self.character_profile_directory, self.character_profile_directory.parent)
+        by_id: dict[str, CharacterProfile] = {}
+        by_name: dict[str, CharacterProfile] = {}
+        for root in roots:
+            if not root.is_dir():
+                continue
+            for path in root.glob("*.json"):
+                try:
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                    profile = CharacterProfile.from_dict(data)
+                except (OSError, ValueError, TypeError, json.JSONDecodeError):
+                    continue
+                by_id[profile.character_id] = profile
+                by_name[profile.canonical_name.casefold()] = profile
+        characters = []
+        changed = False
+        for character in episode.characters:
+            profile = by_id.get(character.character_id) or by_name.get(character.name.casefold())
+            if profile is None:
+                characters.append(character)
+                continue
+            bound_character = profile.to_blueprint()
+            characters.append(bound_character)
+            changed = changed or bound_character != character
+        return replace(episode, characters=characters) if changed else episode
 
     def run(self, *, world_id: str | None = None) -> ProductionRun:
         stages: list[StageResult] = []
@@ -115,6 +149,8 @@ class AutonomousProductionOrchestrator:
                     f"{self.lead_character_profile.canonical_name} "
                     f"({self.lead_character_profile.character_id}) bound as lead",
                 ))
+            episode = self._bind_persisted_character_profiles(episode)
+            stages.append(StageResult("character_universe_binding", "completed", "Persisted character identities reused by ID or exact canonical name."))
             stages.append(StageResult("concept", "completed", episode.title))
         except Exception as exc:
             return failed("concept", exc)
@@ -219,18 +255,78 @@ class AutonomousProductionOrchestrator:
                 "Animation export requires a configured canonical lead character profile."
             )
 
+        if run.episode is None:
+            raise RuntimeError("Animation export requires the generated episode cast.")
+        profile = self.lead_character_profile
+        profile_directory = self.character_profile_directory
+        character_profiles: dict[str, CharacterProfile] = {profile.character_id: profile}
+        for character in run.episode.characters:
+            if character.character_id in character_profiles:
+                continue
+            try:
+                character_profile = load_character_profile(character.character_id)
+            except FileNotFoundError:
+                try:
+                    character_profile = load_character_profile(
+                        character.character_id, profile_directory
+                    )
+                except FileNotFoundError:
+                    character_profile = save_generated_character_profile(
+                        character, profile_directory
+                    )
+            character_profiles[character.character_id] = character_profile
+
+        character_by_name = {
+            character.name.casefold(): character
+            for character in run.episode.characters
+        }
+        screenplay_scenes = {
+            scene.number: scene for scene in (run.screenplay.scenes if run.screenplay else [])
+        }
+        directed_scenes = {
+            scene.scene_number: scene for scene in (run.direction.scenes if run.direction else [])
+        }
         scenes: list[dict[str, Any]] = []
         for scene in run.blueprint.scenes:
             dialogue = " ".join(
                 f"{cue.character} says in Tamil: {cue.text}" for cue in scene.dialogue
             )
             sounds = "; ".join(scene.sound_cues)
+            screenplay_scene = screenplay_scenes.get(scene.scene_number)
+            directed_scene = directed_scenes.get(scene.scene_number)
+            scene_text = " ".join((
+                screenplay_scene.visual_action if screenplay_scene else "",
+                screenplay_scene.emotional_beat if screenplay_scene else "",
+            )).casefold()
+            scene_character_names = list(dict.fromkeys(
+                cue.character for cue in scene.dialogue
+            ))
+            for character in run.episode.characters:
+                if character.name.casefold() in scene_text and character.name not in scene_character_names:
+                    scene_character_names.append(character.name)
+            scene_character_ids = [
+                character_by_name[name.casefold()].character_id
+                for name in scene_character_names
+                if name.casefold() in character_by_name
+            ]
+            if not scene_character_ids:
+                scene_character_ids = [profile.character_id]
+
+            directed_shots = {
+                shot.number: shot for shot in (directed_scene.shots if directed_scene else [])
+            }
             for shot in scene.shots:
+                directed_shot = directed_shots.get(shot.shot_number)
+                subject = directed_shot.subject if directed_shot else ""
+                purpose = directed_shot.purpose if directed_shot else ""
                 description_parts = [
                     f"Scene {scene.scene_number}, shot {shot.shot_number}.",
                     f"Shot type: {shot.shot_type}.",
                     f"Framing: {shot.framing}.",
+                    f"Subject and action: {subject}.",
+                    f"Shot purpose: {purpose}.",
                     f"Visual assets: {', '.join(shot.visual_asset_keys)}.",
+                    "On-screen characters: " + ", ".join(scene_character_names) + ".",
                 ]
                 if dialogue:
                     description_parts.append(f"Dialogue context: {dialogue}.")
@@ -245,13 +341,14 @@ class AutonomousProductionOrchestrator:
                         f"{shot.camera_movement}. Preserve the planned {shot.framing} framing; "
                         "natural, restrained cinematic movement."
                     ),
+                    "character_id": scene_character_ids[0],
+                    "character_ids": scene_character_ids,
                 })
 
         episode_id = run.blueprint.episode_id
         safe_episode_id = re.sub(r"[^A-Za-z0-9_-]+", "-", episode_id).strip("-_")
         if not safe_episode_id:
             raise ValueError("Episode ID cannot be converted into a safe artifact filename.")
-        profile = self.lead_character_profile
         reference_image = resolve_character_reference_path(profile)
         request = AnimationRequest(
             episode_id=episode_id,
@@ -260,6 +357,7 @@ class AutonomousProductionOrchestrator:
             output_path=Path(self.animation_output_directory) / f"{safe_episode_id}.json",
             reference_image=str(reference_image) if reference_image else None,
             duration_seconds=self.animation_duration_seconds,
+            character_profiles=character_profiles,
         )
         return self.animation_registry.get(provider_id).submit(request)
 

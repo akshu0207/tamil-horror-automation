@@ -84,8 +84,8 @@ def test_aathirai_reference_image_is_committed_and_registered():
     asset_path = profile.visual_reference["asset_path"]
     repository_root = Path(__file__).resolve().parents[1]
 
-    assert asset_path == "assets/characters/aathirai/reference-sheet.jpg"
-    assert (repository_root / asset_path).is_file()
+    assert asset_path == "assets/characters/aathirai/approved-master-reference.png"
+    assert (repository_root / "assets/characters/aathirai/reference-sheet.jpg").is_file()
     assert profile.production_status["final_reference_image"] == "approved_master_reference_local"
 
 
@@ -106,3 +106,18 @@ def test_generated_character_profile_is_persisted_and_reloadable(tmp_path):
     assert loaded.visual_reference["status"] == "pending_automatic_generation"
     assert "village library" in loaded.story_rules["backstory"]
     assert profile.character_id == loaded.character_id
+
+
+def test_generated_character_visual_identity_becomes_consistency_anchors():
+    from modules.director.character_profiles import CharacterProfile
+    from modules.director.models import CharacterBlueprint
+    from modules.director.character_consistency import CharacterConsistencyEngine
+
+    profile = CharacterProfile.from_blueprint(CharacterBlueprint(
+        name="மாலா", role="supporting",
+        visual_identity="A 28-year-old Tamil woman with warm brown skin, a short braid and a rust-red cotton saree.",
+        character_id="mala-anchors",
+    ))
+    spec = CharacterConsistencyEngine().build_reference_spec(profile)
+    assert any("warm brown skin" in anchor for anchor in spec.immutable_anchors)
+    assert any("short braid" in anchor for anchor in spec.immutable_anchors)

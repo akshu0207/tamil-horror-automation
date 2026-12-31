@@ -26,7 +26,7 @@ def test_kling_package_contains_reference_lock_and_shots(tmp_path):
     )
 
     assert package.provider == "kling_manual_import"
-    assert package.reference_image_status == "pending"
+    assert package.reference_image_status == "pending_automatic_generation"
     assert len(package.shots) == 2
     assert "aathirai" in package.shots[0].prompt
     assert package.suggested_settings["aspect_ratio"] == "9:16"
@@ -75,3 +75,45 @@ def test_kling_package_can_record_reference_image_path():
     assert package.reference_image == "assets/characters/aathirai/reference.png"
     assert package.reference_image_status == "provided_by_user"
     assert package.shots[0].duration_seconds == 10
+
+
+def test_kling_package_binds_all_on_screen_character_profiles():
+    from modules.director.character_profiles import CharacterProfile
+    from modules.director.models import CharacterBlueprint
+
+    lead = load_character_profile("aathirai")
+    supporting = CharacterProfile.from_blueprint(CharacterBlueprint(
+        name="மாலா", role="supporting character",
+        visual_identity="A 29-year-old Tamil woman with a long braid and green cotton saree.",
+        personality=["protective"], voice_notes="Low, steady Tamil voice",
+        character_id="mala-kling-test",
+    ))
+    package = KlingPackageBuilder().build(
+        lead, episode_id="multi-cast-episode",
+        character_profiles={supporting.character_id: supporting},
+        scenes=[{
+            "shot_id": "scene-001-shot-001",
+            "description": "Aathirai and Mala stand together in an old Tamil house.",
+            "motion_direction": "Slow push-in; both react naturally.",
+            "character_id": lead.character_id,
+            "character_ids": [lead.character_id, supporting.character_id],
+        }],
+    )
+    shot = package.shots[0]
+    assert shot.character_ids == (lead.character_id, supporting.character_id)
+    assert supporting.character_id in package.character_references
+    assert supporting.canonical_name in shot.prompt
+    assert len(shot.reference_images) == 2
+
+
+def test_kling_package_rejects_unknown_shot_character_profile():
+    lead = load_character_profile("aathirai")
+    with pytest.raises(ValueError, match="unknown character IDs"):
+        KlingPackageBuilder().build(
+            lead, episode_id="multi-cast-episode",
+            scenes=[{
+                "shot_id": "scene-001-shot-001",
+                "description": "A character waits in a dark room.",
+                "character_id": "missing-character",
+            }],
+        )

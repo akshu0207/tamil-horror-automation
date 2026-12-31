@@ -110,3 +110,33 @@ def test_animation_request_rejects_invalid_inputs(tmp_path, overrides):
     values.update(overrides)
     with pytest.raises(ValueError):
         AnimationRequest(**values)
+
+
+def test_manual_kling_provider_passes_all_character_profiles_to_package(tmp_path):
+    import json
+    from modules.director.character_profiles import CharacterProfile
+    from modules.director.models import CharacterBlueprint
+
+    lead = load_character_profile("aathirai")
+    supporting = CharacterProfile.from_blueprint(CharacterBlueprint(
+        name="மாலா", role="supporting",
+        visual_identity="A 29-year-old Tamil woman with a braid and green cotton saree.",
+        character_id="mala-provider-test",
+    ))
+    request = AnimationRequest(
+        episode_id="multi-cast-provider", profile=lead,
+        scenes=({
+            "shot_id": "scene-001-shot-001",
+            "description": "ஆதிரை and மாலா stand in a dim hallway.",
+            "motion_direction": "Slow camera push-in.",
+            "character_id": lead.character_id,
+            "character_ids": [lead.character_id, supporting.character_id],
+        },),
+        output_path=tmp_path / "multi-cast.json",
+        character_profiles={supporting.character_id: supporting},
+    )
+    provider = KlingManualProvider(job_store=AnimationJobStore(tmp_path / "jobs.sqlite3"))
+    job = provider.submit(request)
+    package = json.loads(job.artifact_path.read_text(encoding="utf-8"))
+    assert package["shots"][0]["character_ids"] == ["aathirai", "mala-provider-test"]
+    assert "mala-provider-test" in package["character_references"]

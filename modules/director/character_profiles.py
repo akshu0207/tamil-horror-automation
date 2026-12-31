@@ -66,7 +66,7 @@ class CharacterProfile:
         visual["performance_rules"] = list(self.performance_rules)
         return CharacterBlueprint(
             name=self.canonical_name,
-            role="protagonist",
+            role=str(self.story_rules.get("role", "protagonist")),
             visual_identity=json.dumps(visual, ensure_ascii=False, sort_keys=True),
             personality=traits,
             voice_notes=" ".join(part for part in (dialogue, voice) if part),

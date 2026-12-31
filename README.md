@@ -298,33 +298,27 @@ print(provider.get_status(job.job_id))
 The provider only writes the local JSON package and SQLite record. It does not authenticate, call Kling, spend credits, or download videos. Manual generation and importing/reviewing the finished video remain human-controlled. The default registry only enables this free-first manual adapter; paid/API providers are intentionally not enabled until pricing, credentials, and explicit spend controls are implemented and reviewed.
 
 
-### Export an approved production blueprint to Kling
+### Autonomous Director export to Kling
 
-The orchestrator translates every shot in a completed production blueprint into a
-persistent manual Kling job. Export requires a ready asset audit, a configured
-canonical lead character profile, and explicit human approval:
-
-```python
-job = orchestrator.prepare_animation(production_run, approved=True)
-print(job.job_id, job.status, job.artifact_path)
-```
-
-The default provider is `kling_manual`. This creates a local JSON package and SQLite
-job record only; it does not connect to Kling, spend credits, or download video.
-Review the package and current Kling settings/costs yourself before generating.
-
-
-
-Run the local Director planning pipeline and persist its storyboard/shot plan:
+The Director creates the story, screenplay, cast, scene direction and shot
+prompts. The orchestrator exports a persistent Kling manual-import package
+without an intermediate human approval gate:
 
 ```powershell
-python -m modules.production_manager.director_cli --provider offline --character aathirai
+python -m modules.production_manager.director_cli --provider ollama --character aathirai
 ```
 
-The offline provider is a deterministic scaffold, not a final human-quality
-screenplay. The run is stored in the local Production Manager database and
-`output/production/`. Shot credit estimates remain pending until verified
-against the live generation model and settings.
+Use `--provider api` for a configured OpenAI-compatible endpoint, or
+`--provider offline` only for deterministic structural smoke tests. The offline
+provider is not a production-quality story writer. The configured creative
+provider must support both concept and screenplay generation.
+
+The CLI writes a JSON shot package and a SQLite job record. The manual Kling
+adapter does not authenticate, submit generations, spend credits, poll jobs or
+download videos. Generate the prompts in Kling yourself and import the resulting
+clips using the exact shot IDs. No credit balance or model cost is guessed.
+
+
 
 ## Local Production Desk
 
@@ -357,6 +351,26 @@ The voice engine creates one audio master, line-level voice files, an SRT and a
 voice manifest. It defaults to the Edge TTS Tamil female voice; a JSON voice map
 can assign a configured Tamil voice ID to individual character names. Review
 pronunciation, delivery and character differentiation in the final video.
+
+### One-command episode completion after Kling
+
+After you have generated and downloaded every Kling shot, place the files in
+`input/kling/` using their exact shot IDs as filenames. Then run:
+
+```powershell
+python -m modules.production_manager.complete_episode --artifact .\output\production\YOUR_EPISODE_ID.json --package .\output\kling\YOUR_EPISODE_ID.json --rights-file .\config\rights\YOUR_EPISODE_ID.json
+```
+
+The finalizer imports clips, generates Tamil narration/dialogue and timed SRT
+captions, creates five weekday Shorts plus one weekend compilation, renders
+vertical MP4s, runs technical QC and requests final-video review. It reuses
+existing valid voice manifests when rerun. It does not upload or schedule videos.
+
+On the first run, if the rights file is absent or incomplete, the finalizer
+writes a rights template under `output/production/` and stops before rendering.
+Fill every record truthfully with the actual creator, tool/model, licence or
+other applicable rights evidence, then rerun. The gate checks metadata and file
+coverage; it cannot independently prove that a licence claim is true.
 
 ### Render the weekly videos
 

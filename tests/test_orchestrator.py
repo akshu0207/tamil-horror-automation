@@ -167,3 +167,63 @@ def test_animation_export_requires_canonical_character_profile(tmp_path):
     result = make_orchestrator(tmp_path).run()
     with pytest.raises(RuntimeError, match="canonical lead character profile"):
         make_orchestrator(tmp_path).prepare_animation(result)
+
+
+def test_orchestrator_creates_and_binds_director_generated_supporting_characters(tmp_path):
+    from dataclasses import replace
+    import json
+    from modules.director.models import CharacterBlueprint
+    from modules.director.screenplay import DialogueLine
+
+    class MultiCastConceptProvider(OfflineConceptProvider):
+        def generate_pitch(self, genre, *, avoid_titles, existing_character_names):
+            pitch = super().generate_pitch(
+                genre, avoid_titles=avoid_titles,
+                existing_character_names=existing_character_names,
+            )
+            supporting = CharacterBlueprint(
+                name="மாலா", role="supporting character",
+                visual_identity="A 29-year-old Tamil woman with a long braid and green cotton saree.",
+                personality=["protective"], voice_notes="Low, steady Tamil voice",
+                character_id="mala-orchestrator-test",
+            )
+            return replace(pitch, characters=[pitch.characters[0], supporting])
+
+    class MultiCastScreenplayProvider(OfflineScreenplayProvider):
+        def generate_screenplay(self, episode, *, continuity_context=""):
+            screenplay = super().generate_screenplay(
+                episode, continuity_context=continuity_context
+            )
+            scenes = list(screenplay.scenes)
+            scenes[0] = replace(
+                scenes[0],
+                visual_action=scenes[0].visual_action + " மாலா கதவின் அருகில் நிற்கிறாள்.",
+                dialogue=scenes[0].dialogue + [
+                    DialogueLine("மாலா", "அந்தக் கதவைத் திறக்காதே.", "அவசரமாக")
+                ],
+            )
+            return replace(screenplay, scenes=scenes)
+
+    profile = load_character_profile("aathirai")
+    memory = DirectorMemory(tmp_path / "director.sqlite3")
+    director = DirectorCore(memory, MultiCastConceptProvider())
+    registry = AnimationProviderRegistry()
+    registry.register(KlingManualProvider(
+        job_store=AnimationJobStore(tmp_path / "animation-jobs.sqlite3")
+    ))
+    orchestrator = AutonomousProductionOrchestrator(
+        director, ScreenplayEngine(MultiCastScreenplayProvider()),
+        lead_character_profile=profile,
+        animation_registry=registry,
+        animation_output_directory=str(tmp_path / "kling"),
+        character_profile_directory=str(tmp_path / "character-profiles"),
+    )
+    result = orchestrator.run()
+    job = orchestrator.prepare_animation(result)
+    package = json.loads(job.artifact_path.read_text(encoding="utf-8"))
+    shot = package["shots"][0]
+
+    assert shot["character_ids"] == ["aathirai", "mala-orchestrator-test"]
+    assert "mala-orchestrator-test" in package["character_references"]
+    assert "மாலா" in shot["prompt"]
+    assert (tmp_path / "character-profiles" / "mala-orchestrator-test.json").is_file()

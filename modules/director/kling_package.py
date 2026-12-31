@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 import argparse
 from typing import Any, Iterable
 
 from modules.director.character_consistency import CharacterConsistencyEngine
-from modules.director.character_profiles import CharacterProfile, load_character_profile
+from modules.director.character_profiles import (
+    CharacterProfile, load_character_profile, resolve_character_reference_path,
+)
 
 
 @dataclass(frozen=True)
@@ -18,6 +20,8 @@ class KlingShot:
     prompt: str
     negative_prompt: str
     motion_direction: str
+    character_ids: tuple[str, ...] = ()
+    reference_images: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -32,6 +36,7 @@ class KlingPackage:
     character_reference: dict[str, Any]
     shots: tuple[KlingShot, ...]
     usage_note: str
+    character_references: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -64,6 +69,7 @@ class KlingPackageBuilder:
         scenes: Iterable[dict[str, Any]],
         reference_image: str | None = None,
         duration_seconds: int = 5,
+        character_profiles: dict[str, CharacterProfile] | None = None,
     ) -> KlingPackage:
         if not episode_id.strip():
             raise ValueError("episode_id is required.")
@@ -73,7 +79,28 @@ class KlingPackageBuilder:
         if not scene_list:
             raise ValueError("At least one scene is required.")
 
-        spec = self.consistency_engine.build_reference_spec(profile)
+        profiles = {profile.character_id: profile}
+        profiles.update(character_profiles or {})
+        specs = {
+            character_id: self.consistency_engine.build_reference_spec(item)
+            for character_id, item in profiles.items()
+        }
+        reference_paths = {
+            character_id: resolve_character_reference_path(item)
+            for character_id, item in profiles.items()
+        }
+        if reference_image:
+            reference_paths[profile.character_id] = reference_image
+
+        def reference_status(character_id: str) -> str:
+            value = reference_paths.get(character_id)
+            if not value:
+                return "pending_automatic_generation"
+            path = Path(value)
+            if not path.is_absolute():
+                path = Path(__file__).resolve().parents[2] / path
+            return "available" if path.is_file() else "pending_automatic_generation"
+
         shots: list[KlingShot] = []
         seen_ids: set[str] = set()
         for index, scene in enumerate(scene_list, start=1):
@@ -87,25 +114,44 @@ class KlingPackageBuilder:
             if shot_id in seen_ids:
                 raise ValueError(f"Duplicate shot_id: {shot_id}")
             seen_ids.add(shot_id)
-            prompt = self.consistency_engine.build_shot_prompt(
-                profile,
-                f"{description} Performance and movement: {motion}",
-                episode_id=episode_id,
-            )
-            audit = self.consistency_engine.audit_shot_prompt(
-                profile, prompt, episode_id=episode_id
-            )
-            if not audit.passed:
-                raise ValueError(
-                    f"Shot {shot_id} failed character consistency audit: "
-                    + ", ".join(audit.missing_anchors)
+            primary_id = str(scene.get("character_id") or profile.character_id)
+            character_ids = [str(value) for value in scene.get("character_ids", [primary_id])]
+            if primary_id not in character_ids:
+                character_ids.insert(0, primary_id)
+            if len(set(character_ids)) != len(character_ids):
+                raise ValueError(f"Shot {shot_id} contains duplicate character IDs.")
+            unknown = [value for value in character_ids if value not in profiles]
+            if unknown:
+                raise ValueError(f"Shot {shot_id} references unknown character IDs: {unknown}")
+            prompt_parts = []
+            reference_images = []
+            for character_id in character_ids:
+                character_profile = profiles[character_id]
+                character_prompt = self.consistency_engine.build_shot_prompt(
+                    character_profile,
+                    f"{description} Performance and movement: {motion}",
+                    episode_id=episode_id,
                 )
+                audit = self.consistency_engine.audit_shot_prompt(
+                    character_profile, character_prompt, episode_id=episode_id
+                )
+                if not audit.passed:
+                    raise ValueError(
+                        f"Shot {shot_id} failed character consistency audit for {character_id}: "
+                        + ", ".join(audit.missing_anchors)
+                    )
+                prompt_parts.append(character_prompt)
+                reference_path = reference_paths.get(character_id)
+                if reference_path:
+                    reference_images.append(reference_path)
             shots.append(KlingShot(
                 shot_id=shot_id,
                 duration_seconds=duration_seconds,
-                prompt=prompt,
-                negative_prompt=spec.negative_prompt,
+                prompt="\n\nADDITIONAL ON-SCREEN CHARACTER IDENTITY:\n".join(prompt_parts),
+                negative_prompt="; ".join(dict.fromkeys(specs[value].negative_prompt for value in character_ids)),
                 motion_direction=motion,
+                character_ids=tuple(character_ids),
+                reference_images=tuple(reference_images),
             ))
 
         return KlingPackage(
@@ -113,8 +159,10 @@ class KlingPackageBuilder:
             provider="kling_manual_import",
             episode_id=episode_id,
             character_id=profile.character_id,
-            reference_image=reference_image,
-            reference_image_status="provided_by_user" if reference_image else "pending",
+            reference_image=reference_paths.get(profile.character_id),
+            reference_image_status=(
+                "provided_by_user" if reference_image else reference_status(profile.character_id)
+            ),
             suggested_settings={
                 "mode": "image_to_video",
                 "aspect_ratio": "9:16",
@@ -123,11 +171,19 @@ class KlingPackageBuilder:
                 "sound_generation": False,
                 "note": "Suggestions only; verify current options and credit cost in your Kling account before generation.",
             },
-            character_reference=spec.to_dict(),
+            character_reference=specs[profile.character_id].to_dict(),
+            character_references={
+                character_id: {
+                    **specs[character_id].to_dict(),
+                    "reference_image": reference_paths.get(character_id),
+                    "reference_image_status": reference_status(character_id),
+                }
+                for character_id in profiles
+            },
             shots=tuple(shots),
             usage_note=(
-                "Manual-import prompt package only. Add the approved original character "
-                "reference image in Kling before generating. Use the prepared prompts; verify the "
+                "Manual-import prompt package only. Add the matching reference image for every "
+                "on-screen character in Kling when available. Use the prepared prompts; verify the "
                 "current model, duration, credit cost, and commercial-use terms. "
                 "No credits are spent by this exporter."
             ),

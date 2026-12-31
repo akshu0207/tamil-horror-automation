@@ -68,8 +68,17 @@ class OfflineScreenplayProvider:
                     ["மென்மையான இறுதி இசை", "கடைசியில் ஒரு தனித்த ஒலி குறிப்பு"],
                     [DialogueLine(name, "இது முடிவு என்று நினைத்தேன்...", "மெதுவாக")],
                 ),
+                ScreenplayScene(
+                    5, "உள். பழைய வீடு - நள்ளிரவு",
+                    f"{name} வீட்டை விட்டு வெளியேறும்போது, முன்பு பார்த்த தடயம் மீண்டும் தோன்றுகிறது; அது இப்போது அவளைப் பின்தொடர்கிறது.",
+                    "தற்காலிக நிம்மதி மீண்டும் அச்சமாக மாறுகிறது.",
+                    "கதாபாத்திரத்தின் பின்னால் மெதுவாக நகரும் tracking shot; கடைசியில் இருளில் ஒரு silhouette.",
+                    ["காற்றின் சத்தம் திடீரென நின்றுவிடுகிறது", "தொலைவில் மூன்று மெதுவான தட்டல்கள்"],
+                    [DialogueLine(name, "நான் இதை முடிச்சுட்டேன்னு நினைச்சேன்...", "பதற்றமாக")],
+                ),
             ]
-            ending = "கதையின் முக்கிய உண்மை தெளிவாகிறது; கடைசி காட்சி புதிய கேள்வியைத் திறந்து வைக்கிறது."
+            ending = "அவள் பார்த்த தடயம் அவளைத் தொடர்ந்து வந்திருப்பது தெரிய வருகிறது."
+            next_week_teaser = "அடுத்த வாரம்: அந்தத் தடயம் யாருடையது, அது ஏன் ஆதிரையைத் தேர்ந்தெடுத்தது?"
         else:
             hook = f"{name} notices something that should not be there."
             scenes = [
@@ -93,11 +102,19 @@ class OfflineScreenplayProvider:
                     "Emotional resolution with a lingering question.", "Pull back from close-up to wide shot.",
                     ["Gentle closing score", "One distinct final sound"],
                     [DialogueLine(name, "I thought this was the end...", "softly")]),
+                ScreenplayScene(5, "INT. OLD HOUSE - MIDNIGHT",
+                    "As the protagonist leaves, the original clue appears again and seems to follow them.",
+                    "Temporary relief turns into renewed dread.",
+                    "A slow tracking shot behind the protagonist; a silhouette holds in the darkness.",
+                    ["The wind abruptly stops", "Three distant knocks"],
+                    [DialogueLine(name, "I thought this was over...", "uneasy")]),
             ]
-            ending = "Resolve the central conflict while leaving one earned question for the audience."
+            ending = "The clue has followed the protagonist beyond the original location."
+            next_week_teaser = "Next week: who left the clue, and why did it choose the protagonist?"
         return Screenplay(
             episode_id=episode.episode_id, title=episode.title, genre=episode.genre,
             language=episode.language, hook=hook, scenes=scenes, ending=ending,
+            next_week_teaser=next_week_teaser,
         )
 
 

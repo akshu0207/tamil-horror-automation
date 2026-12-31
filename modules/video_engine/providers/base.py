@@ -14,6 +14,7 @@ class AnimationRequest:
     output_path: Path
     reference_image: str | None = None
     duration_seconds: int = 5
+    character_profiles: dict[str, CharacterProfile] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not self.episode_id.strip():
