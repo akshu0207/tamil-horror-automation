@@ -10,6 +10,7 @@ def test_aathirai_profile_loads_from_repository():
     assert profile.canonical_name == "ஆதிரை"
     assert profile.nickname == "கிச்சு"
     assert profile.nickname_romanized == "Kichu"
+    assert profile.nickname_origin == "Given affectionately by her family."
     assert profile.age == 22
     assert profile.visual_identity["style"].startswith("Cinematic 3D anime")
     assert profile.production_status["final_reference_image"] == "pending"
@@ -44,3 +45,34 @@ def test_profile_loader_rejects_filename_id_mismatch(tmp_path):
 def test_profile_rejects_missing_required_fields():
     with pytest.raises(ValueError, match="missing fields"):
         CharacterProfile.from_dict({"character_id": "aathirai"})
+
+
+def test_profile_converts_to_stable_director_character_blueprint():
+    profile = load_character_profile("aathirai")
+    character = profile.to_blueprint()
+
+    assert character.character_id == "aathirai"
+    assert character.name == "ஆதிரை"
+    assert "Kichu" in character.backstory
+    assert "Given affectionately by her family." in character.backstory
+    assert "curious and drawn to unanswered questions" in character.personality
+    assert "Cinematic 3D anime" in character.visual_identity
+    assert "Natural, conversational contemporary Tamil" in character.voice_notes
+
+
+def test_profile_application_replaces_only_episode_lead(tmp_path):
+    from modules.director.models import CharacterBlueprint, EpisodePitch
+
+    profile = load_character_profile("aathirai")
+    supporting = CharacterBlueprint("நிலா", "friend", "short hair")
+    episode = EpisodePitch(
+        title="Test", genre="drama", logline="ஒரு கதை", premise="ஒரு சோதனை",
+        characters=[CharacterBlueprint("Temporary Lead", "protagonist", "temporary"), supporting],
+    )
+
+    bound = profile.apply_to_episode(episode)
+    assert bound.episode_id == episode.episode_id
+    assert bound.characters[0].character_id == "aathirai"
+    assert bound.characters[0].name == "ஆதிரை"
+    assert bound.characters[1] == supporting
+    assert episode.characters[0].name == "Temporary Lead"
