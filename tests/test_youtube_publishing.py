@@ -19,7 +19,7 @@ def test_upload_rejects_non_mp4(tmp_path):
     path=tmp_path/"video.mov"
     path.write_bytes(b"video")
     with pytest.raises(ValueError,match="MP4"):
-        upload_approved_video(object(),path,title="Title",description="Description")
+        upload_approved_video(object(),path,title="Title",description="Description",made_for_kids=False)
 
 
 def test_upload_rejects_naive_or_past_schedule(tmp_path):
@@ -45,6 +45,7 @@ def test_upload_builds_private_scheduled_request(tmp_path,monkeypatch):
     class Media:
         def __init__(self,*args,**kwargs): pass
     package=ModuleType("googleapiclient")
+    package.__path__=[]
     http_module=ModuleType("googleapiclient.http")
     http_module.MediaFileUpload=Media
     package.http=http_module
@@ -65,7 +66,7 @@ def test_upload_builds_private_scheduled_request(tmp_path,monkeypatch):
     api=Api()
     scheduled=(datetime.now(timezone.utc)+timedelta(days=2)).isoformat()
     result=upload_approved_video(api,path,title="Title",description="Synopsis",
-                                 tags=["Tamil horror"],publish_at=scheduled)
+                                 made_for_kids=False,tags=["Tamil horror"],publish_at=scheduled)
     assert result["video_id"]=="abc123"
     assert api.resource.kwargs["body"]["status"]["privacyStatus"]=="private"
     assert api.resource.kwargs["body"]["status"]["publishAt"].endswith("Z")
