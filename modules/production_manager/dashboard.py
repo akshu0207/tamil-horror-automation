@@ -16,6 +16,7 @@ from modules.production_manager.store import ProductionStore
 from modules.production_manager.workflow import ReleaseWorkflow
 from modules.production_manager.youtube_sync import YouTubeSyncStore
 from modules.production_manager.media_library import MediaLibrary
+from modules.production_manager.publishing_pack import build_publishing_pack
 
 
 DASHBOARD_HTML = r"""<!doctype html>
@@ -86,6 +87,17 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <button type="submit">Request approval</button><div class="notice" id="approvalNotice"></div></form>
 <div id="approvalList" class="muted"></div>
 </section></div>
+<section class="card section"><h2>YouTube publishing pack · draft only</h2>
+<form id="publishingForm">
+<label>Video title</label><input name="title" required placeholder="அந்த வீடு விழித்தது">
+<label>Synopsis</label><textarea name="synopsis" required placeholder="A short accurate summary of this episode…"></textarea>
+<label>Series name</label><input name="series_name" value="ஆதிரை" required>
+<label>Format</label><select name="content_format"><option value="short">Short</option><option value="compilation">Weekend compilation</option></select>
+<label>Relevant keywords (comma-separated)</label><input name="keywords" placeholder="Tamil horror, haunted house, suspense">
+<label>Character names (comma-separated)</label><input name="character_names" value="ஆதிரை">
+<label>Episode number (optional)</label><input name="episode_number" type="number" min="1">
+<button type="submit">Create metadata draft</button><div class="notice" id="publishingNotice"></div>
+</form><div id="publishingResult" class="muted"></div></section>
 <section class="card section"><h2>YouTube audience intelligence</h2><div id="youtubeSummary" class="muted">No channel sync yet. Run the read-only YouTube sync to populate this section.</div></section>
 <section class="card section"><h2>Recent production activity</h2><div id="events" class="muted">Loading…</div></section>
 <footer>Safety: this local dashboard cannot generate videos, spend credits, upload, schedule or publish to YouTube, or reply to comments. Those actions remain separate and require explicit approval.</footer>
@@ -111,6 +123,7 @@ el('releaseForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.
 el('assetForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/assets','assetNotice',f=>({episode_id:Number(f.get('episode_id')),asset_key:f.get('asset_key'),source_path:f.get('source_path'),rights_status:f.get('rights_status'),source_notes:f.get('source_notes')}))});
 el('approvalForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/approvals','approvalNotice',f=>({action_type:f.get('action_type'),target_key:f.get('target_key'),note:f.get('note')}))});
 el('approvalList').addEventListener('click',async e=>{const button=e.target.closest('button[data-approval]');if(!button)return;button.disabled=true;try{const r=await fetch('/api/approval-decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action_type:button.dataset.kind,target_key:button.dataset.target,approved:button.dataset.approval==='approve'})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Approval update failed');await refresh()}catch(err){alert(err.message)}finally{button.disabled=false}});
+el('publishingForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);const payload={title:f.get('title'),synopsis:f.get('synopsis'),series_name:f.get('series_name'),content_format:f.get('content_format'),keywords:f.get('keywords').split(',').map(x=>x.trim()).filter(Boolean),character_names:f.get('character_names').split(',').map(x=>x.trim()).filter(Boolean),episode_number:f.get('episode_number')?Number(f.get('episode_number')):null};const n=el('publishingNotice');n.textContent='Creating draft…';try{const r=await fetch('/api/publishing-pack',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not create draft');const p=d.pack;el('publishingResult').innerHTML='<div class="event"><strong>Title</strong><div>'+safe(p.title)+'</div></div><div class="event"><strong>Description</strong><div>'+safe(p.description).replace(/\\n/g,'<br>')+'</div></div><div class="event"><strong>Tags</strong><div>'+safe(p.tags.join(', '))+'</div></div><div class="event"><strong>Thumbnail brief</strong><div>'+safe(p.thumbnail_brief)+'</div></div><div class="event"><strong>Pinned comment draft</strong><div>'+safe(p.pinned_comment_draft)+'</div></div><small>'+p.notes.map(safe).join(' · ')+'</small>';n.textContent='Draft ready. Review before publishing.'}catch(err){n.textContent=err.message}});
 el('budgetForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/budget','budgetNotice',f=>({month:f.get('month'),credits_granted:Number(f.get('credits_granted')),credits_expire_on:f.get('credits_expire_on')||null,reserve_percent:Number(f.get('reserve_percent')),verified:f.get('verified')==='on'}))});
 refresh().catch(e=>{el('metrics').textContent=e.message});
 </script></body></html>"""
@@ -152,7 +165,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
-        if path not in {"/api/releases", "/api/budget", "/api/assets", "/api/approvals", "/api/approval-decision"}:
+        if path not in {"/api/releases", "/api/budget", "/api/assets", "/api/approvals", "/api/approval-decision", "/api/publishing-pack"}:
             self._send(404, {"error": "Not found"})
             return
         try:
@@ -162,7 +175,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError("JSON body must be an object.")
-            if path == "/api/releases":
+            if path == "/api/publishing-pack":\n                pack = build_publishing_pack(\n                    title=str(data.get("title", "")), synopsis=str(data.get("synopsis", "")),\n                    series_name=str(data.get("series_name", "")),\n                    content_format=str(data.get("content_format", "")),\n                    keywords=data.get("keywords", []), character_names=data.get("character_names", []),\n                    episode_number=data.get("episode_number"),\n                )\n                self._send(200, {"pack": pack.to_dict()})\n            elif path == "/api/releases":
                 release = ReleaseWorkflow(self.store).create_week(
                     episode_key=str(data.get("episode_key", "")),
                     title=str(data.get("title", "")),
