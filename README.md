@@ -200,3 +200,37 @@ python -m pytest -q tests
 - The legacy still-image renderer remains available. The Blender backend is an early rendering adapter only; it does not yet create rigged characters, believable acting, or lip-synced scenes.
 - Review generated stories, voices, visuals, audio, and asset licences before
   publishing. Automated publishing will be added only behind explicit safeguards.
+
+
+## Recurring character visual consistency
+
+Canonical character bibles live in `config/characters/`. The provider-independent
+consistency engine turns a validated profile into a reusable reference specification,
+builds shot prompts with immutable visual identity anchors, and audits authored prompts
+for missing anchors. Intentional wardrobe variations must include a reason and episode
+ID so they cannot silently leak into another episode.
+
+Example:
+
+```python
+from modules.director.character_profiles import load_character_profile
+from modules.director.character_consistency import CharacterConsistencyEngine
+
+profile = load_character_profile("aathirai")
+engine = CharacterConsistencyEngine()
+reference = engine.build_reference_spec(profile)
+shot_prompt = engine.build_shot_prompt(
+    profile,
+    "Kichu turns toward a strange sound in a moonlit Tamil village street.",
+    episode_id="episode-001",
+)
+audit = engine.audit_shot_prompt(
+    profile, shot_prompt, episode_id="episode-001"
+)
+assert audit.passed
+```
+
+This layer prepares and checks prompts; it does not generate or inspect images, and
+prompt checks cannot guarantee that a third-party image/video model follows every
+identity constraint. The selected conversational visual reference is still not stored
+in the repository, so the profile's reference-image status remains descriptive only.
