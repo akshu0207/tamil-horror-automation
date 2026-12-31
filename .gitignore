@@ -26,6 +26,7 @@ output/videos/
 output/renders/
 output/youtube/
 output/production/
+output/assets/visuals/
 output/kling/
 *.log
 *.tmp
