@@ -129,7 +129,8 @@ def test_placeholder_requires_review_before_approval(tmp_path):
     manager.register("scene-1", "environment_visual", file, rights(file), status="placeholder")
     with pytest.raises(KeyError):
         manager.approve("scene-1", reviewer="director")
-    manager.submit_for_review("scene-1", "Visual quality and rights checked.")
+    file.write_text("final reviewed artwork", encoding="utf-8")
+    manager.register("scene-1", "environment_visual", file, rights(file), status="pending_review")
     manager.approve("scene-1", reviewer="human reviewer", notes="Approved final art.")
     assert manager.get("scene-1")["status"] == "available"
     assert manager.audit(blueprint("scene-1"), base=tmp_path)["ready"]

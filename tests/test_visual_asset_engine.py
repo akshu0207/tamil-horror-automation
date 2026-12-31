@@ -91,3 +91,32 @@ def test_rejects_blueprint_for_another_episode(tmp_path):
         assert "different episode" in str(exc)
     else:
         raise AssertionError("Expected episode mismatch to fail")
+
+
+
+def test_aathirai_visual_brief_uses_committed_canonical_reference(tmp_path):
+    from modules.director.character_profiles import load_character_profile
+
+    profile = load_character_profile("aathirai")
+    episode = EpisodePitch(
+        title="ஆதிரை", genre="horror", logline="ஒரு இரவு", premise="ஒரு மர்மம்",
+        characters=[profile.to_blueprint()], episode_id="aathirai-reference-test",
+    )
+    blueprint = ProductionBlueprint(
+        episode_id=episode.episode_id, screenplay_id="screenplay-a",
+        direction_plan_id="direction-a",
+        scenes=[ProductionScene(1, [ProductionShot(1, 5, "medium", "vertical", "slow push", [
+            "aathirai-portrait"
+        ])], [], [], "Cut")],
+        asset_requirements=[AssetRequirement(
+            "aathirai-portrait", "character_visual", "Canonical Aathirai portrait",
+            character_id="aathirai",
+        )],
+    )
+    VisualAssetEngine().produce(episode, blueprint, output_directory=tmp_path / "visuals")
+    import json
+    brief = json.loads((tmp_path / "visuals" / "visual-production-brief.json").read_text(encoding="utf-8"))
+    character = brief["assets"][0]
+    assert character["status"] == "prompt_ready"
+    assert character["reference_images"] == ["assets/characters/aathirai/reference-sheet.jpg"]
+    assert "22-year-old Tamil young woman" in character["prompt"]

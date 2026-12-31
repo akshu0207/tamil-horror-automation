@@ -29,6 +29,13 @@ class AssetProductionManager:
                 )
             """)
             connection.execute("CREATE INDEX IF NOT EXISTS idx_assets_type ON assets(asset_type)")
+            # Migrate legacy procedural SVG outputs that older versions marked available.
+            connection.execute("""
+                UPDATE assets SET status='placeholder',
+                    notes='Migrated procedural SVG placeholder; replace with final artwork and obtain human approval.'
+                WHERE status='available'
+                  AND media_type_placeholder = 1
+            """.replace("media_type_placeholder = 1", "rights_json LIKE '%image/svg+xml%' AND rights_json LIKE '%AI Director procedural SVG provider%'"))
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path)
@@ -57,16 +64,6 @@ class AssetProductionManager:
                     asset_type=excluded.asset_type, path=excluded.path,
                     rights_json=excluded.rights_json, status=excluded.status, notes=excluded.notes
             """, (asset_key, asset_type, str(path), json.dumps(normalized), status, notes))
-
-    def submit_for_review(self, asset_key: str, notes: str = "") -> None:
-        """Move a generated placeholder/artwork into the explicit human-review queue."""
-        with self._connect() as connection:
-            cursor = connection.execute(
-                "UPDATE assets SET status='pending_review', notes=? WHERE asset_key=? AND status IN ('placeholder','pending_review')",
-                (notes.strip() or "Awaiting human visual and rights review.", asset_key),
-            )
-            if cursor.rowcount == 0:
-                raise KeyError(f"Unknown or ineligible asset key: {asset_key}")
 
     def approve(self, asset_key: str, *, reviewer: str, notes: str = "") -> None:
         """Approve a reviewed asset for production use; reviewer identity is required."""
