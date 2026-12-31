@@ -22,7 +22,7 @@ class AnimationRequest:
             raise ValueError("At least one scene is required.")
         if self.duration_seconds not in {5, 10}:
             raise ValueError("Animation duration must be 5 or 10 seconds.")
-        if not str(self.output_path).strip():
+        if not str(self.output_path).strip() or Path(self.output_path) == Path("."):
             raise ValueError("output_path is required.")
 
 @dataclass(frozen=True)
