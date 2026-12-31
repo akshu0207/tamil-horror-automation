@@ -10,13 +10,14 @@ from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from modules.production_manager.store import ProductionStore
 from modules.production_manager.workflow import ReleaseWorkflow
 from modules.production_manager.youtube_sync import YouTubeSyncStore
 from modules.production_manager.media_library import MediaLibrary
 from modules.production_manager.publishing_pack import build_publishing_pack
+from modules.production_manager.release_advisor import build_release_calendar_advice
 
 
 DASHBOARD_HTML = r"""<!doctype html>
@@ -98,6 +99,15 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <label>Episode number (optional)</label><input name="episode_number" type="number" min="1">
 <button type="submit">Create metadata draft</button><div class="notice" id="publishingNotice"></div>
 </form><div id="publishingResult" class="muted"></div></section>
+<section class="card section"><h2>Release calendar · credit advisor</h2>
+<form id="advisorForm">
+<label>Forecast start date</label><input name="start_date" type="date" required>
+<label>Planning days</label><input name="days" type="number" min="1" max="31" value="28" required>
+<label>Credits per Kling generation</label><input name="credits_per_generation" type="number" min="1" required placeholder="Use the cost shown in Kling">
+<label>Unique source clips per week</label><input name="unique_clips_per_week" type="number" min="1" required>
+<label>Expected attempts per clip</label><input name="attempts_per_clip" type="number" min="1" value="1" required>
+<button type="submit">Check calendar against budget</button><div class="notice" id="advisorNotice"></div>
+</form><div id="advisorResult" class="muted"></div></section>
 <section class="card section"><h2>YouTube audience intelligence</h2><div id="youtubeSummary" class="muted">No channel sync yet. Run the read-only YouTube sync to populate this section.</div></section>
 <section class="card section"><h2>Recent production activity</h2><div id="events" class="muted">Loading…</div></section>
 <footer>Safety: this local dashboard cannot generate videos, spend credits, upload, schedule or publish to YouTube, or reply to comments. Those actions remain separate and require explicit approval.</footer>
@@ -125,6 +135,8 @@ el('approvalForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e
 el('approvalList').addEventListener('click',async e=>{const button=e.target.closest('button[data-approval]');if(!button)return;button.disabled=true;try{const r=await fetch('/api/approval-decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action_type:button.dataset.kind,target_key:button.dataset.target,approved:button.dataset.approval==='approve'})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Approval update failed');await refresh()}catch(err){alert(err.message)}finally{button.disabled=false}});
 el('publishingForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);const payload={title:f.get('title'),synopsis:f.get('synopsis'),series_name:f.get('series_name'),content_format:f.get('content_format'),keywords:f.get('keywords').split(',').map(x=>x.trim()).filter(Boolean),character_names:f.get('character_names').split(',').map(x=>x.trim()).filter(Boolean),episode_number:f.get('episode_number')?Number(f.get('episode_number')):null};const n=el('publishingNotice');n.textContent='Creating draft…';try{const r=await fetch('/api/publishing-pack',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not create draft');const p=d.pack;el('publishingResult').innerHTML='<div class="event"><strong>Title</strong><div>'+safe(p.title)+'</div></div><div class="event"><strong>Description</strong><div>'+safe(p.description).replace(/\n/g,'<br>')+'</div></div><div class="event"><strong>Tags</strong><div>'+safe(p.tags.join(', '))+'</div></div><div class="event"><strong>Thumbnail brief</strong><div>'+safe(p.thumbnail_brief)+'</div></div><div class="event"><strong>Pinned comment draft</strong><div>'+safe(p.pinned_comment_draft)+'</div></div><small>'+p.notes.map(safe).join(' · ')+'</small>';n.textContent='Draft ready. Review before publishing.'}catch(err){n.textContent=err.message}});
 el('budgetForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/budget','budgetNotice',f=>({month:f.get('month'),credits_granted:Number(f.get('credits_granted')),credits_expire_on:f.get('credits_expire_on')||null,reserve_percent:Number(f.get('reserve_percent')),verified:f.get('verified')==='on'}))});
+el('advisorForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);const q=new URLSearchParams(Object.fromEntries(f.entries()));const n=el('advisorNotice');n.textContent='Checking saved balance and release calendar…';try{const r=await fetch('/api/release-advice?'+q.toString());const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not build advice');el('advisorResult').innerHTML='<div class="event"><strong>'+d.complete_weeks_funded+' complete weeks funded · '+d.credits_available+' credits · '+d.reserve_credits+' reserved</strong></div>'+d.weeks.map(w=>'<div class="event"><strong>Week '+w.week_number+' · '+safe(w.calendar_status.replaceAll('_',' '))+'</strong><small>'+safe(w.start_date)+' – '+safe(w.end_date)+' · '+w.shorts_planned+' Shorts · '+w.compilations_planned+' compilations · '+w.estimated_credits+' estimated credits</small><div>'+safe(w.recommendation)+'</div></div>').join('')+'<small>'+safe(d.safety)+'</small>';n.textContent='Advice ready. Review before approving production.'}catch(err){n.textContent=err.message}});
+
 refresh().catch(e=>{el('metrics').textContent=e.message});
 </script></body></html>"""
 
@@ -153,13 +165,36 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
         if path == "/":
             self._send(200, DASHBOARD_HTML, "text/html; charset=utf-8")
         elif path == "/api/health":
             self._send(200, {"status": "ok", "mode": "local-read-plan-only"})
         elif path == "/api/dashboard":
             self._send(200, build_dashboard_payload(self.store))
+        elif path == "/api/release-advice":
+            try:
+                query = parse_qs(parsed.query)
+                def one(name: str, default: str | None = None) -> str:
+                    values = query.get(name)
+                    if values and values[0].strip():
+                        return values[0]
+                    if default is not None:
+                        return default
+                    raise ValueError(f"Missing required query parameter: {name}")
+                start = date.fromisoformat(one("start_date"))
+                advice = build_release_calendar_advice(
+                    self.store,
+                    start_date=start,
+                    planning_days=int(one("days", "28")),
+                    credits_per_generation=int(one("credits_per_generation")),
+                    unique_clips_per_week=int(one("unique_clips_per_week")),
+                    expected_attempts_per_clip=int(one("attempts_per_clip", "1")),
+                )
+                self._send(200, advice)
+            except (ValueError, TypeError) as exc:
+                self._send(400, {"error": str(exc)})
         else:
             self._send(404, {"error": "Not found"})
 
