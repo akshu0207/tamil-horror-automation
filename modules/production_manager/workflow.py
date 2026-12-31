@@ -48,6 +48,8 @@ class ReleaseWorkflow:
         shot_estimates: Iterable[tuple[str, str, int]] = (),
     ) -> WeeklyRelease:
         titles = tuple(short_titles)
+        if week_start.weekday() != 0:
+            raise ValueError("week_start must be a Monday so the five Shorts map to weekdays.")
         if len(titles) != 5:
             raise ValueError("A weekly release requires exactly five weekday Short titles.")
         if any(not item.strip() for item in titles):
