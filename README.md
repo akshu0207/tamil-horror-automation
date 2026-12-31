@@ -28,7 +28,8 @@ and memory are built around them.
 - Store fictional worlds, stable character identities, relationships, and explicitly approved continuity events in local SQLite; non-canonical proposals are excluded from story context.
 - Pass approved world canon into screenplay-provider requests so hosted screenplay generation can preserve established identities, relationships, world rules, and events.
 - Validate screenplay metadata, scene numbering, dialogue speakers, and registered character identity before returning a screenplay; reject invalid output.
-- Run a separate offline narrative-review pass that reports evidence-backed craft warnings and suggested improvements without silently editing screenplays or canon.\n- Run automated tests with pytest.
+- Run a separate offline narrative-review pass that reports evidence-backed craft warnings and suggested improvements without silently editing screenplays or canon.
+- Run automated tests with pytest.
 
 ## Run the Director
 
@@ -70,7 +71,8 @@ The Director implementation lives in `modules/director/`:
 - `originality.py` — internal archive similarity gate; not global copyright clearance.
 - `rights_gate.py` — fail-closed provenance metadata validation for production media.
 - `screenplay.py` and `screenplay_engine.py` — typed screenplay artefacts and provider-driven expansion.
-- `screenplay_validator.py` — deterministic structural and registered-character validation gate.\n- `narrative_review.py` — provider-independent narrative review contract and free offline heuristic reviewer.
+- `screenplay_validator.py` — deterministic structural and registered-character validation gate.
+- `narrative_review.py` — provider-independent narrative review contract and free offline heuristic reviewer.
 - `cli.py` — Director command-line entry point.
 - `tests/` — automated tests for Director, provider adapters, and screenplay structure.
 
