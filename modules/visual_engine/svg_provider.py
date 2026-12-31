@@ -131,9 +131,9 @@ class ProceduralSVGProvider:
         phase = 2 * math.pi * frame_index / frame_count
         bob = -7 * math.sin(phase) if motion != "surprised" else -22 * math.sin(phase)
         rotation = -24 * max(0.0, math.sin(phase)) if motion == "wave" else 5 * math.sin(phase)
-        animations = list(re.finditer(r"<animateTransform\\b[^>]*/>", svg))
+        animations = list(re.finditer(r"<animateTransform\b[^>]*/>", svg))
         for match in reversed(animations):
-            tag_match = list(re.finditer(r"<([A-Za-z][\\w:-]*)\\b[^>]*>", svg[:match.start()]))[-1]
+            tag_match = list(re.finditer(r"<([A-Za-z][\w:-]*)\b[^>]*>", svg[:match.start()]))[-1]
             tag = tag_match.group(0)
             if 'type="translate"' in match.group(0):
                 transform = f'transform="translate(0 {bob:.3f})"'
