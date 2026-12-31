@@ -1,14 +1,52 @@
-# Tamil Horror Automation
+# Autonomous AI Director — multi-genre storytelling and film production
 
-A quality-first toolkit for producing original Tamil horror shorts. The project currently contains story review/approval utilities, an Edge TTS fallback voice generator, FFmpeg audio mixing, and a vertical-video renderer. Geetha TTS is **not yet integrated into the local pipeline**; its generated WAV samples are retained as development references.
+This repository is evolving from a Tamil horror-short toolkit into a **cost-conscious,
+multi-genre AI filmmaking system**. The long-term goal is an autonomous Director that
+can invent episode concepts, create original characters, remember fictional worlds,
+write screenplays, direct scenes, coordinate production, and learn from audience
+feedback.
+
+The project is being developed incrementally. Existing Tamil story, voice, audio,
+and FFmpeg rendering tools are retained while the Director's creative orchestration
+and memory are built around them.
 
 ## Current capabilities
 
-- Validate reviewed Tamil story JSON and check it against archived stories.
+- Validate reviewed Tamil story JSON and compare concepts against archived stories.
 - Generate fallback Tamil narration with Microsoft Edge TTS (`ta-IN-PallaviNeural`).
 - Mix narration, ambience, and timed sound effects with FFmpeg.
-- Render a 9:16 MP4 from a sequence of still scene images and a finished audio track.
-- Run the existing automated tests with pytest.
+- Render a 9:16 MP4 from supplied scene images and a finished audio track.
+- Store Director episode concepts and reusable character blueprints in local SQLite.
+- Select the least recently used genre from horror, mystery, comedy, fantasy,
+  science fiction, drama, romance, and adventure.
+- Run automated tests with pytest.
+
+**Important:** The new offline concept provider is a small deterministic development
+catalogue. It is not an LLM and does not yet provide open-ended AI creativity. The
+`CreativeProvider` interface is the integration point for a future local or hosted
+model. AI image generation, character animation, lip-sync, full screenplay direction,
+and automatic YouTube publishing are not yet implemented.
+
+## Director foundation
+
+The first Director implementation lives in `modules/director/`:
+
+- `models.py` — typed episode pitches and character blueprints.
+- `memory.py` — local SQLite persistence for episode history and character identity.
+- `core.py` — genre selection, creative-provider contract, and orchestration.
+- `tests/test_director_core.py` — core behaviour and persistence tests.
+
+See [the Director architecture document](docs/director-architecture.md) for the
+planned agent workflow, boundaries, and next milestones.
+
+## Cost and privacy principles
+
+- Local-first development and SQLite storage.
+- No cloud database or paid API is introduced by the Director foundation.
+- External model and media-generation providers must be explicitly configured.
+- No silent paid calls or automatic publishing.
+- Keep generated videos and local databases out of Git; preserve source code,
+  configuration examples, tests, and appropriately licensed assets.
 
 ## Requirements
 
@@ -41,11 +79,16 @@ The audio mixer reads `config/audio_presets.json`:
 python modules/audio_engine/audio_mixer.py --profile config/audio_presets.json
 ```
 
-Update the profile's narration, music, cue timestamps, and output path before production use. Confirm that every music and sound-effect asset is licensed for your intended YouTube use.
+Update the profile's narration, music, cue timestamps, and output path before
+production use. Confirm that every music and sound-effect asset is licensed for
+your intended YouTube use.
 
 ## Vertical video rendering
 
-Create a scene manifest using `config/video_scenes.example.json` as a template. Each scene needs an image path and a positive duration. Paths in the manifest are resolved relative to the manifest file. Provide a finished audio master and (optionally) an SRT subtitle file:
+Create a scene manifest using `config/video_scenes.example.json` as a template.
+Each scene needs an image path and a positive duration. Paths in the manifest are
+resolved relative to the manifest file. Provide a finished audio master and
+(optionally) an SRT subtitle file:
 
 ```powershell
 python -m modules.video_engine.video_renderer `
@@ -55,11 +98,17 @@ python -m modules.video_engine.video_renderer `
   --output output/videos/my_story.mp4
 ```
 
-The renderer scales and center-crops images to 1080x1920 by default, concatenates the scenes, adds optional subtitles, and muxes the audio into an H.264/AAC MP4. Supply original or properly licensed visual assets; AI image generation is a separate stage and is not yet automated here.
+The renderer scales and center-crops images to 1080x1920 by default, concatenates
+the scenes, adds optional subtitles, and muxes the audio into an H.264/AAC MP4.
+AI visual generation and character animation are separate stages and are not yet
+automated here.
 
 ## Story format
 
-Reviewed story files should be UTF-8 JSON and include `title`, `hook`, `narration`, `ending`, `concept`, and a non-empty `visual_beats` list. Character/segment narration JSON uses `characters` and `segments`; each segment identifies a `speaker`, `text`, and optional `emotion`.
+Reviewed story files should be UTF-8 JSON and include `title`, `hook`,
+`narration`, `ending`, `concept`, and a non-empty `visual_beats` list.
+Character/segment narration JSON uses `characters` and `segments`; each segment
+identifies a `speaker`, `text`, and optional `emotion`.
 
 ## Tests
 
@@ -67,9 +116,14 @@ Reviewed story files should be UTF-8 JSON and include `title`, `hook`, `narratio
 python -m pytest -q tests
 ```
 
-## Important production notes
+## Production notes
 
 - The current voice generator uses online Edge TTS. It is not Geetha TTS.
-- The Geetha WAV files in `assets/audio/` are sample outputs, not an integrated inference backend.
-- The current originality checker is a text-similarity heuristic, not proof that a story is legally or creatively unique. Human review remains required.
-- Do not publish automatically. Review the story, narration, visuals, audio mix, and asset licenses before upload.
+- The Geetha WAV files in `assets/audio/` are sample outputs, not an integrated
+  inference backend.
+- The originality checker is a text-similarity heuristic, not proof of legal or
+  creative uniqueness.
+- The current renderer uses supplied still images; it does not create moving,
+  expressive or lip-synced characters.
+- Review generated stories, voices, visuals, audio, and asset licences before
+  publishing. Automated publishing will be added only behind explicit safeguards.
