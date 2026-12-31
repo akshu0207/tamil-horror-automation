@@ -10,13 +10,13 @@ One weekly story is planned as one source-footage package. The editor derives up
 
 ## Kling credit policy and operating rules
 
-Kling's official product guidance says costs depend on model, feature, resolution, duration, audio, reference workflow, and current account access. Its published July 28, 2026 credit guide lists the Basic plan as having no monthly credits and says plan details can change. Some free/eligible workflows may still show account-specific or promotional credits. Therefore:
+Kling's official VIDEO 3.0 and VIDEO 3.0 Omni guides publish model-specific per-second rates. For VIDEO 3.0, the guide lists 720p at 6 credits/second without native audio and 9 credits/second with native audio; 1080p at 8 and 12 credits/second respectively. Omni has separate rates, including higher rates with video references. The live generation panel remains authoritative for the selected account and options. Kling's membership/FAQ information distinguishes monthly free credits for non-subscribers (claim on login; validity 31 days; amount not published) from daily bonus credits for subscribers (expire at midnight). Third-party account observations of 66 credits are not a guaranteed allowance. Therefore:
 
 1. Never hardcode a presumed free monthly credit grant (including old promotional balances).
 2. At the beginning of each planning cycle, record the balance shown in the user's Kling workspace, credit category/source, expiry date, selected model, resolution, duration, audio/reference options, and exact displayed generation cost.
 3. Run one approved test shot before scaling. Record actual credits charged and quality result.
 4. Estimate retries explicitly and protect a reserve. Do not generate until the user approves the shot package and estimated spend.
-5. Recheck the live generation panel before every submission. The manual Kling adapter currently exports prompts only; it does not call Kling, authenticate, spend credits, or download output.
+5. Recheck the live generation panel before every submission. The manual Kling adapter currently exports prompts only; it does not call Kling, authenticate, spend credits, or download output. VIDEO 3.0's official guide lists native dialogue languages as Chinese, English, Japanese, Korean and Spanish; Tamil is not listed and other languages may be translated to English. For Tamil horror, generate silent footage (VIDEO 3.0 no-native-audio 720p is listed at 6 credits/second) and create the Tamil voice track separately, unless the current Kling interface explicitly confirms Tamil support for the chosen model.
 6. Check current plan terms and rights before monetization. Kling's official credit guide states that Basic generated content is not for commercial use, while paid-plan commercial-use terms and access must be checked against current terms for the actual account. Do not assume a free output is cleared for monetized publication.
 
 The initial `modules/production_manager/kling_budget.py` planner takes verified balance, expiry, per-generation cost, unique weekly shot count, retries, and reserve as inputs. It returns a conservative month plan and only funds complete release weeks. Values must come from the user's account, not a generic web estimate.
@@ -63,3 +63,13 @@ Do not promise a view count, claim hashtags guarantee reach, or label correlatio
 ## Current limitations
 
 This repository already has screenplay/direction/asset audit foundations and a manual Kling prompt exporter. The offline screenplay provider is a deterministic scaffold, not a finished creative writer. The production manager and YouTube integration are not yet complete. Do not describe the project as fully autonomous until each phase is implemented, tested against real account data, and reviewed.
+
+
+## Verified Kling production references (reviewed 2026-12-31)
+
+- [Kling VIDEO 3.0 Model User Guide](https://kling.ai/quickstart/klingai-video-3-model-user-guide): 3–15 second generation; 720p/1080p cost rates; Element reference; supported native dialogue languages.
+- [Kling VIDEO 3.0 Omni Guide](https://kling.ai/quickstart/klingai-video-3-omni-model-user-guide): Omni reference limits and separate cost rates for video-reference workflows.
+- [Kling AI Terms of Paid Service](https://kling.ai/docs/payment-policy): membership benefits, monthly credits, and paid-member commercial-use terms.
+- [Free-credit amount caveat](https://no-lang.com/en/learn/kling-ai-free-tier-2026): secondary observation that the non-subscriber monthly credit amount is not published and 66 credits is an observed account amount, not a promise. Always trust the signed-in account display.
+
+**Tamil production consequence:** keep Kling native audio off for Tamil dialogue shots unless the selected model explicitly supports Tamil in the current UI. The director should budget external Tamil narration/dialogue and sound design separately.
