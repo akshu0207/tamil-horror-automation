@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
+import sys
 import pytest
 
 from modules.production_manager.store import ProductionStore
@@ -43,8 +44,12 @@ def test_upload_builds_private_scheduled_request(tmp_path,monkeypatch):
     path.write_bytes(b"video")
     class Media:
         def __init__(self,*args,**kwargs): pass
-    import googleapiclient.http
-    monkeypatch.setattr(googleapiclient.http,"MediaFileUpload",Media)
+    package=ModuleType("googleapiclient")
+    http_module=ModuleType("googleapiclient.http")
+    http_module.MediaFileUpload=Media
+    package.http=http_module
+    monkeypatch.setitem(sys.modules,"googleapiclient",package)
+    monkeypatch.setitem(sys.modules,"googleapiclient.http",http_module)
     class Request:
         def __init__(self,body): self.body=body; self.calls=0
         def next_chunk(self):
