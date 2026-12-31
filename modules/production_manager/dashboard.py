@@ -82,7 +82,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <button type="submit">Register media file</button><div class="notice" id="assetNotice"></div>
 </form></section>
 <section class="card"><h2>Human approval queue</h2>
-<form id="approvalForm"><label>Action</label><select name="action_type"><option value="generate">Generate shot (approval record only)</option></select>
+<form id="approvalForm"><label>Action</label><select name="action_type"><option value="generate">Generate shot (approval record only)</option><option value="youtube_upload">Upload approved YouTube video</option></select>
 <label>Target shot key</label><input name="target_key" placeholder="aathirai-shot-01" required>
 <label>Approval note</label><input name="note" placeholder="Reviewed prompt, budget and rights">
 <button type="submit">Request approval</button><div class="notice" id="approvalNotice"></div></form>
@@ -110,7 +110,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 </form><div id="advisorResult" class="muted"></div></section>
 <section class="card section"><h2>YouTube audience intelligence</h2><div id="youtubeSummary" class="muted">No channel sync yet. Run the read-only YouTube sync to populate this section.</div></section>
 <section class="card section"><h2>Recent production activity</h2><div id="events" class="muted">Loading…</div></section>
-<footer>Safety: this local dashboard cannot generate videos, spend credits, upload, schedule or publish to YouTube, or reply to comments. Those actions remain separate and require explicit approval.</footer>
+<footer>Safety: this local dashboard cannot generate videos, spend credits, or upload from the dashboard. The separate YouTube publishing CLI requires an approved upload record; scheduling/public visibility is explicitly reviewed.</footer>
 </main>
 <script>
 const el=(id)=>document.getElementById(id);

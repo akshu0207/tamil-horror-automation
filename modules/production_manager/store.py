@@ -222,6 +222,15 @@ class ProductionStore:
                 raise KeyError(f"No approval request for {action_type}:{target_key}")
             self._audit(db, "approval_decided", target_key, {"action_type": action_type, "status": status})
 
+    def approval_status(self, action_type: str, target_key: str) -> str | None:
+        """Return the current approval state, or None when no request exists."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT status FROM approvals WHERE action_type=? AND target_key=?",
+                (action_type, target_key),
+            ).fetchone()
+        return str(row["status"]) if row else None
+
     def record_generation(
         self, shot_key: str, *, provider: str, credits_spent: int,
         status: str, external_job_id: str | None = None, asset_path: str | None = None,

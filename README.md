@@ -373,3 +373,14 @@ python -m modules.production_manager.automation_cli daemon --poll-seconds 30
 ```
 
 The daemon is a foreground process, not a Windows service. For unattended execution, use Windows Task Scheduler to invoke `run-due` at the desired interval, or configure a supervised process yourself. Keep provider generation and YouTube publishing behind separate explicit approval workflows.
+
+
+### YouTube publishing (explicit approval required)
+
+Read-only channel sync remains separate from upload permissions. Upload uses a dedicated OAuth token with only the `youtube.upload` scope, stored locally at `data/youtube-upload-token.json`; do not commit OAuth client secrets or token files. Add an approval in the dashboard with action `youtube_upload` and the exact content key as target. After reviewing the final MP4 and metadata, run:
+
+```powershell
+python -m modules.production_manager.youtube_publish_cli --content-key aathirai-001-short-01 --video output\renders\short-01.mp4 --metadata output\youtube\short-01.json --publish-at 2027-01-05T12:00:00+05:30
+```
+
+The metadata JSON must contain reviewed `title`, `description`, and optional `tags`. Without `--publish-at`, the upload defaults to private. With a future timezone-aware `--publish-at`, YouTube receives a private scheduled upload. The CLI checks the matching `youtube_upload` approval before opening OAuth or uploading. YouTube API quota and Google OAuth consent/testing configuration apply. Uploads are irreversible external actions once accepted by YouTube; approve only the exact file and metadata you intend to send. This integration does not reply to comments, alter existing videos, or auto-publish from the scheduler.

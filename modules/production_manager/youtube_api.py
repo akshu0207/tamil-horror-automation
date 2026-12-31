@@ -254,5 +254,105 @@ def get_video_analytics(
     }
 
 
+
+YOUTUBE_UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+
+
+def build_upload_service(
+    client_secrets_file: str | Path,
+    token_file: str | Path,
+) -> Any:
+    """Create a separate OAuth token restricted to the YouTube upload scope."""
+    try:
+        from google.auth.transport.requests import Request
+        from google.oauth2.credentials import Credentials
+        from google_auth_oauthlib.flow import InstalledAppFlow
+        from googleapiclient.discovery import build
+    except ImportError as exc:
+        raise RuntimeError(
+            "Install the optional YouTube dependencies from requirements-youtube.txt."
+        ) from exc
+
+    secrets_path, token_path = Path(client_secrets_file), Path(token_file)
+    if not secrets_path.is_file():
+        raise FileNotFoundError(f"Google OAuth client file not found: {secrets_path}")
+    scopes = [YOUTUBE_UPLOAD_SCOPE]
+    credentials = None
+    if token_path.is_file():
+        credentials = Credentials.from_authorized_user_file(str(token_path), scopes)
+        if credentials and not credentials.has_scopes(scopes):
+            credentials = None
+    if credentials and credentials.expired and credentials.refresh_token:
+        credentials.refresh(Request())
+    if not credentials or not credentials.valid:
+        flow = InstalledAppFlow.from_client_secrets_file(str(secrets_path), scopes)
+        credentials = flow.run_local_server(port=0, access_type="offline", prompt="consent")
+    token_path.parent.mkdir(parents=True, exist_ok=True)
+    token_path.write_text(credentials.to_json(), encoding="utf-8")
+    try:
+        token_path.chmod(0o600)
+    except OSError:
+        pass
+    return build("youtube", "v3", credentials=credentials, cache_discovery=False)
+
+
+def upload_approved_video(
+    youtube: Any,
+    video_path: str | Path,
+    *,
+    title: str,
+    description: str,
+    tags: list[str] | tuple[str, ...] = (),
+    category_id: str = "24",
+    publish_at: str | None = None,
+    privacy_status: str = "private",
+) -> dict[str, Any]:
+    """Upload one reviewed MP4. Scheduled uploads remain private until publishAt."""
+    path = Path(video_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Video file not found: {path}")
+    if path.suffix.lower() != ".mp4" or path.stat().st_size == 0:
+        raise ValueError("Upload requires a non-empty MP4 file.")
+    if not title.strip() or not description.strip():
+        raise ValueError("Reviewed title and description are required.")
+    if privacy_status not in {"private", "unlisted", "public"}:
+        raise ValueError("privacy_status must be private, unlisted or public.")
+    body: dict[str, Any] = {
+        "snippet": {"title": title.strip(), "description": description.strip(),
+                    "tags": list(tags), "categoryId": str(category_id)},
+        "status": {"privacyStatus": privacy_status, "selfDeclaredMadeForKids": False},
+    }
+    if publish_at:
+        from datetime import datetime, timezone
+        scheduled = datetime.fromisoformat(publish_at.replace("Z", "+00:00"))
+        if scheduled.tzinfo is None or scheduled <= datetime.now(timezone.utc):
+            raise ValueError("publish_at must be a future timezone-aware timestamp.")
+        body["status"] = {
+            "privacyStatus": "private",
+            "publishAt": scheduled.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "selfDeclaredMadeForKids": False,
+        }
+    try:
+        from googleapiclient.http import MediaFileUpload
+    except ImportError as exc:
+        raise RuntimeError(
+            "Install the optional YouTube dependencies from requirements-youtube.txt."
+        ) from exc
+    request = youtube.videos().insert(
+        part="snippet,status", body=body,
+        media_body=MediaFileUpload(str(path), mimetype="video/mp4", resumable=True),
+    )
+    response = None
+    while response is None:
+        _, response = request.next_chunk()
+    return {
+        "video_id": response.get("id", ""),
+        "watch_url": f"https://www.youtube.com/watch?v={response.get('id', '')}",
+        "privacy_status": body["status"]["privacyStatus"],
+        "publish_at": body["status"].get("publishAt"),
+        "upload_status": response.get("status", {}).get("uploadStatus", "uploaded"),
+    }
+
+
 def comments_to_dict(comments: list[YouTubeComment]) -> list[dict[str, Any]]:
     return [asdict(comment) for comment in comments]
