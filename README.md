@@ -21,6 +21,7 @@ and memory are built around them.
   science fiction, drama, romance, and adventure.
 - Generate episode pitches through a replaceable creative-provider interface.
 - Apply originality-first generation rules and compare new pitches against the project's internal story archive.
+- Block final video rendering unless every scene image and the final audio master has a complete rights/provenance record.
 - Expand pitches into structured screenplays with scene action, emotional beats, camera directions, sound cues, and dialogue.
 - Keep deterministic offline providers for development and automated tests; these are scaffolds, not AI-quality creative generation.
 - Run automated tests with pytest.
@@ -63,6 +64,7 @@ The Director implementation lives in `modules/director/`:
 - `ollama_provider.py` — optional local Ollama adapter; not required for development.
 - `api_provider.py` — optional configurable OpenAI-compatible adapter for pitches and screenplays; no provider is hardcoded.
 - `originality.py` — internal archive similarity gate; not global copyright clearance.
+- `rights_gate.py` — fail-closed provenance metadata validation for production media.
 - `screenplay.py` and `screenplay_engine.py` — typed screenplay artefacts and provider-driven expansion.
 - `cli.py` — Director command-line entry point.
 - `tests/` — automated tests for Director, provider adapters, and screenplay structure.
@@ -78,7 +80,8 @@ project stories; neither can prove that an idea has never appeared anywhere in t
 world. Human review remains required.
 
 See [the Director architecture document](docs/director-architecture.md) for the
-planned agent workflow, boundaries, and next milestones.
+planned agent workflow, boundaries, and next milestones. See the [media rights and
+provenance guide](docs/media-rights-provenance.md) for the required manifest records.
 
 ## Cost and privacy principles
 
