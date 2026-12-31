@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "character_id": "aathirai",
+  "canonical_name": "ஆதிரை",
+  "romanized_name": "Aathirai",
+  "nickname": "கிச்சு",
+  "nickname_romanized": "Kichu",
+  "nickname_origin": "Given affectionately by her family.",
+  "role": "Recurring lead character in the original Tamil cinematic universe.",
+  "age": 22,
+  "language": {
+    "primary": "Tamil",
+    "dialogue_style": "Natural, conversational contemporary Tamil; emotionally truthful and context-aware.",
+    "voice_direction": "Warm, youthful, expressive, lightly playful; never forced or exaggerated."
+  },
+  "personality": {
+    "traits": [
+      "funny without trying too hard",
+      "curious and drawn to unanswered questions",
+      "dramatic in small everyday situations",
+      "caring and attentive to other people's feelings",
+      "stubborn about admitting fear",
+      "imperfect, occasionally jealous and prone to overthinking",
+      "brave when someone she loves needs help"
+    ],
+    "contradiction": "She is frightened by ghosts and strange noises, yet her curiosity repeatedly makes her investigate them.",
+    "humour_style": "Situational comedy, dry observations, playful teasing and nervous self-talk. Avoid constant punchlines, meme speech and caricature.",
+    "emotional_style": "Uses humour to hide worry, struggles to ask for help, remembers small kindnesses and shows vulnerability in quiet, believable moments.",
+    "habits": [
+      "talks to herself when nervous",
+      "laughs at her own joke before finishing it",
+      "claims she is not hungry and then steals a bite from a friend's plate",
+      "checks behind her when walking alone at night",
+      "changes the subject when embarrassed",
+      "keeps small sentimental objects"
+    ],
+    "fear_response": "Tries to sound confident, makes a nervous joke, scans the surroundings and may retreat before curiosity pulls her back."
+  },
+  "visual_identity": {
+    "style": "Cinematic 3D anime with natural human proportions and restrained stylisation.",
+    "age_presentation": "Young adult, 22; never childlike.",
+    "face": "Soft oval face, natural eyebrows, expressive dark-brown eyes that are realistic in scale.",
+    "skin": "Warm brown complexion with natural tonal variation and subtle skin texture.",
+    "hair": "Long black hair in a practical braid, with a few loose flyaway strands.",
+    "wardrobe": "Everyday Tamil casual clothing; simple indigo cotton kurta with comfortable leggings as the initial signature outfit.",
+    "accessories": [
+      "small understated silver earrings",
+      "small copper pendant"
+    ],
+    "makeup": "Minimal or none; retain natural facial detail.",
+    "body_language": "Relaxed, slightly awkward at times, expressive hands, grounded posture and natural movement.",
+    "expression_range": [
+      "mischievous half-smile",
+      "genuine laughter",
+      "nervous glance",
+      "subtle fear",
+      "quiet sadness",
+      "determined focus"
+    ]
+  },
+  "performance_rules": [
+    "Keep facial anatomy, skin tone, eye shape, hair silhouette and body proportions consistent across shots.",
+    "Expressions must come from believable facial acting, not extreme cartoon deformation.",
+    "Movement must respect natural body mechanics, weight, balance and timing.",
+    "Clothing and accessories remain consistent unless a story explicitly establishes a change.",
+    "Her humour must arise from character and situation rather than making her foolish or incompetent.",
+    "Horror scenes may be frightening, but avoid gratuitous gore; emotional stakes and suspense lead the scene."
+  ],
+  "story_rules": {
+    "audience_connection": "Build affection through humour, loyalty, flaws, relationships, courage and meaningful consequences.",
+    "genre_scope": [
+      "horror",
+      "mystery",
+      "comedy",
+      "fantasy",
+      "science_fiction",
+      "drama",
+      "romance",
+      "adventure"
+    ],
+    "cultural_authenticity": "Use Tamil dialogue, social behaviour, locations and cultural details thoughtfully; do not reduce Tamil identity to visual stereotypes.",
+    "originality": "Create original stories, designs, dialogue and worlds. Do not imitate existing characters, franchises, scenes or signature visual identities."
+  },
+  "visual_reference": {
+    "status": "description_only",
+    "note": "The selected conversational reference image has not been added to the repository. Use this written identity brief until an approved original reference image is exported and stored.",
+    "generation_prompt": "Create an original cinematic 3D anime character reference of Aathirai, affectionately called Kichu: a 22-year-old Tamil young woman with natural warm-brown skin, a soft oval face, realistic-scale expressive dark-brown eyes, natural eyebrows, long black hair in a practical braid with a few loose strands, a simple indigo cotton kurta and comfortable leggings, small silver earrings and a tiny copper pendant. Minimal makeup, subtle natural skin texture, human-like proportions, relaxed slightly awkward posture and a genuine mischievous half-smile. Grounded contemporary Tamil small-town sensibility. High-end cinematic 3D animation character design, soft natural lighting, detailed but restrained materials, believable anatomy. Entirely original character design; no resemblance to existing franchises or known characters.",
+    "negative_prompt": "oversized eyes, plastic skin, glossy doll appearance, exaggerated anime proportions, heavy makeup, ornate fantasy costume, sexualised styling, generic influencer look, primitive geometric body, copied franchise design, text, watermark"
+  },
+  "production_status": {
+    "character_bible": "approved_initial_direction",
+    "final_reference_image": "pending",
+    "voice_reference": "pending",
+    "animation_provider": "not_locked",
+    "location_and_backstory": "pending"
+  }
+}
