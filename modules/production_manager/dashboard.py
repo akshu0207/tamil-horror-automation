@@ -55,6 +55,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <label>Week start date (Monday)</label><input name="week_start" type="date" required>
 <label>Five connected weekday Short titles (one per line)</label><textarea name="short_titles" placeholder="A strange sound&#10;The first clue&#10;Footsteps upstairs&#10;A warning&#10;The reveal" required></textarea>
 <label>Weekend compilation title (optional)</label><input name="compilation_title" placeholder="Leave blank to use episode title">
+<label>Planned shots (one per line: shot-key | description | credits)</label><textarea name="shot_estimates" placeholder="shot-01 | Aathirai hears a sound | 30"></textarea>
 <button type="submit">Save release plan</button><div class="notice" id="releaseNotice"></div>
 </form></section>
 <section class="card"><h2>Record verified Kling balance</h2>
@@ -103,7 +104,7 @@ el('events').innerHTML=d.recent_events.length?d.recent_events.map(e=>'<div class
 }
 function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function submitForm(form,url,notice,transform){const btn=form.querySelector('button');btn.disabled=true;el(notice).textContent='Saving…';try{const data=transform(new FormData(form));const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw new Error(result.error||'Request failed');el(notice).textContent='Saved successfully.';form.reset();await refresh()}catch(e){el(notice).textContent=e.message}finally{btn.disabled=false}}
-el('releaseForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/releases','releaseNotice',f=>({episode_key:f.get('episode_key'),title:f.get('title'),week_start:f.get('week_start'),short_titles:f.get('short_titles').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),compilation_title:f.get('compilation_title')||null}))});
+el('releaseForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/releases','releaseNotice',f=>({episode_key:f.get('episode_key'),title:f.get('title'),week_start:f.get('week_start'),short_titles:f.get('short_titles').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),compilation_title:f.get('compilation_title')||null,shot_estimates:f.get('shot_estimates').split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean).map(line=>{const p=line.split('|').map(x=>x.trim());return [p[0],p[1],Number(p[2])]} )}))});
 el('assetForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/assets','assetNotice',f=>({episode_id:Number(f.get('episode_id')),asset_key:f.get('asset_key'),source_path:f.get('source_path'),rights_status:f.get('rights_status'),source_notes:f.get('source_notes')}))});
 el('approvalForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/approvals','approvalNotice',f=>({action_type:f.get('action_type'),target_key:f.get('target_key'),note:f.get('note')}))});
 el('approvalList').addEventListener('click',async e=>{const button=e.target.closest('button[data-approval]');if(!button)return;button.disabled=true;try{const r=await fetch('/api/approval-decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action_type:button.dataset.kind,target_key:button.dataset.target,approved:button.dataset.approval==='approve'})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Approval update failed');await refresh()}catch(err){alert(err.message)}finally{button.disabled=false}});
@@ -165,6 +166,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     week_start=date.fromisoformat(str(data.get("week_start", ""))),
                     short_titles=data.get("short_titles", []),
                     compilation_title=data.get("compilation_title"),
+                    shot_estimates=data.get("shot_estimates", []),
                 )
                 self._send(201, {"release": release.to_dict()})
             elif path == "/api/assets":
