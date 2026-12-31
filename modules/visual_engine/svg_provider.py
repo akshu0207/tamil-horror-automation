@@ -109,6 +109,40 @@ class ProceduralSVGProvider:
 <text x="32" y="748" fill="{light}" font-family="sans-serif" font-size="30">{safe_name}</text>
 </svg>"""
 
+    def create_character_frame(
+        self,
+        name: str,
+        visual_identity: str,
+        *,
+        frame_index: int,
+        frame_count: int,
+        expression: str = "curious",
+        motion: str = "idle",
+    ) -> str:
+        """Return one deterministic, static SVG frame from a procedural motion cycle."""
+        import math
+        import re
+
+        if frame_count < 2 or not 0 <= frame_index < frame_count:
+            raise ValueError("Frame index must be within a sequence of at least two frames.")
+        svg = self.create_animated_character(
+            name, visual_identity, expression=expression, motion=motion
+        )
+        phase = 2 * math.pi * frame_index / frame_count
+        bob = -7 * math.sin(phase) if motion != "surprised" else -22 * math.sin(phase)
+        rotation = -24 * max(0.0, math.sin(phase)) if motion == "wave" else 5 * math.sin(phase)
+        animations = list(re.finditer(r"<animateTransform\\b[^>]*/>", svg))
+        for match in reversed(animations):
+            tag_match = list(re.finditer(r"<([A-Za-z][\\w:-]*)\\b[^>]*>", svg[:match.start()]))[-1]
+            tag = tag_match.group(0)
+            if 'type="translate"' in match.group(0):
+                transform = f'transform="translate(0 {bob:.3f})"'
+            else:
+                transform = f'transform="rotate({rotation:.3f} 430 535)"'
+            updated_tag = tag[:-1] + " " + transform + ">"
+            svg = svg[:tag_match.start()] + updated_tag + svg[tag_match.end():match.start()] + svg[match.end():]
+        return svg
+
     def create_character(self, name: str, visual_identity: str) -> str:
         """Return a stylised, original character concept portrait."""
         if not name.strip() or not visual_identity.strip():
