@@ -1,5 +1,6 @@
 import pytest
 
+from modules.director.continuity import CanonicalCharacter, ContinuityStore, ContinuityEvent, WorldProfile
 from modules.director.core import DirectorCore, OfflineConceptProvider
 from modules.director.memory import DirectorMemory
 from modules.director.screenplay import DialogueLine, Screenplay, ScreenplayScene
@@ -40,7 +41,7 @@ def test_engine_rejects_screenplay_for_another_episode(tmp_path):
     pitch = make_pitch(tmp_path)
 
     class WrongEpisodeProvider:
-        def generate_screenplay(self, episode):
+        def generate_screenplay(self, episode, *, continuity_context=""):
             return Screenplay(
                 episode_id="wrong", title=episode.title, genre=episode.genre,
                 language=episode.language, hook="Hook", ending="End",
@@ -54,3 +55,58 @@ def test_engine_rejects_screenplay_for_another_episode(tmp_path):
 def test_scene_rejects_empty_camera_direction():
     with pytest.raises(ValueError, match="camera_direction"):
         ScreenplayScene(1, "INT", "Action", "Beat", " ")
+
+
+def test_engine_passes_approved_world_context_to_provider(tmp_path):
+    pitch = make_pitch(tmp_path)
+    store = ContinuityStore(tmp_path / "director.sqlite3")
+    world = WorldProfile(name="மழை நகரம்", premise="மழை நினைவுகளை மாற்றும் நகரம்",
+                         rules=["நினைவுகள் எழுத்தாகத் தோன்றும்"])
+    store.create_world(world)
+    lead = pitch.characters[0]
+    store.register_character(CanonicalCharacter(
+        character_id="lead-1", world_id=world.world_id, name=lead.name,
+        role=lead.role, appearance=lead.visual_identity,
+        personality=lead.personality, voice_identity=lead.voice_notes,
+        backstory=lead.backstory,
+    ))
+    store.record_event(ContinuityEvent(
+        world_id=world.world_id, event_type="discovery",
+        summary="முக்கிய கதாபாத்திரம் பழைய நினைவைக் கண்டுபிடித்தார்.",
+        episode_id="previous-episode", character_ids=["lead-1"], canonical=True,
+    ))
+
+    class CapturingProvider:
+        received_context = ""
+
+        def generate_screenplay(self, episode, *, continuity_context=""):
+            self.received_context = continuity_context
+            return OfflineScreenplayProvider().generate_screenplay(episode)
+
+    provider = CapturingProvider()
+    ScreenplayEngine(provider, continuity_store=store).create(pitch, world_id=world.world_id)
+
+    assert "WORLD: மழை நகரம்" in provider.received_context
+    assert lead.name in provider.received_context
+    assert "முக்கிய கதாபாத்திரம் பழைய நினைவைக் கண்டுபிடித்தார்。" in provider.received_context
+
+
+def test_engine_requires_store_when_world_id_is_given(tmp_path):
+    pitch = make_pitch(tmp_path)
+    with pytest.raises(ValueError, match="ContinuityStore is required"):
+        ScreenplayEngine(OfflineScreenplayProvider()).create(pitch, world_id="missing-store")
+
+
+def test_engine_without_world_keeps_empty_continuity_context(tmp_path):
+    pitch = make_pitch(tmp_path)
+
+    class CapturingProvider:
+        received_context = None
+
+        def generate_screenplay(self, episode, *, continuity_context=""):
+            self.received_context = continuity_context
+            return OfflineScreenplayProvider().generate_screenplay(episode)
+
+    provider = CapturingProvider()
+    ScreenplayEngine(provider).create(pitch)
+    assert provider.received_context == ""
