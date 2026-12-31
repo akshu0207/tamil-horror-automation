@@ -265,3 +265,14 @@ The JSON contains the character identity brief, a prompt and negative prompt for
 shot, and suggested vertical draft settings. Settings are suggestions, not a guarantee
 of current Kling account options or credit costs. Check the live interface before
 generating and review commercial-use terms before monetised publication.
+
+### Animation provider interface
+
+The provider-independent animation contract lives in `modules/video_engine/providers/`:
+
+- `base.py` — shared animation request, job status, and provider protocol.
+- `kling_manual.py` — adapts the existing Kling package exporter to that contract.
+- `registry.py` — explicit provider registration and selection.
+- `tests/test_animation_providers.py` — validates package export, job tracking, registry selection, and invalid requests.
+
+The default registry only enables the manual Kling adapter. It exports a reviewable JSON package and reports `awaiting_manual_generation`; it does not authenticate, call a remote API, spend credits, or download videos. Paid/API providers are intentionally not enabled until pricing, credentials, and explicit spend controls are implemented and reviewed.
