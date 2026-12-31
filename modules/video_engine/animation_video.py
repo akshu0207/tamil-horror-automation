@@ -80,12 +80,14 @@ class PillowCharacterFrameRasterizer:
         # Motion phase is encoded in the deterministic frame filename.
         match = re.search(r"_(\d{4})\.svg$", svg_path.name)
         frame = max(0, int(match.group(1)) - 1) if match else 0
-        phase = 2.0 * math.pi * frame / 48.0
-        bob = -7.0 * math.sin(phase)
-        arm_angle = -24.0 * max(0.0, math.sin(phase))
-        is_afraid = "Q292 420 Q320 380 348 420" in svg_path.read_text(encoding="utf-8")
-        is_happy = "Q280 398 Q320 455 360 398" in svg_path.read_text(encoding="utf-8")
-        is_sad = "Q280 425 Q320 390 360 425" in svg_path.read_text(encoding="utf-8")
+        svg_text = svg_path.read_text(encoding="utf-8")
+        translate_match = re.search(r'transform="translate\\(0\\s+(-?[\\d.]+)\\)"', svg_text)
+        rotate_match = re.search(r'transform="rotate\\((-?[\\d.]+)\\s+430\\s+535\\)"', svg_text)
+        bob = float(translate_match.group(1)) if translate_match else 0.0
+        arm_angle = float(rotate_match.group(1)) if rotate_match else 0.0
+        is_afraid = "Q292 420 Q320 380 348 420" in svg_text
+        is_happy = "Q280 398 Q320 455 360 398" in svg_text
+        is_sad = "Q280 425 Q320 390 360 425" in svg_text
 
         def shifted(y):
             return y + bob
