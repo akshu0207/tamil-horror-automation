@@ -27,10 +27,13 @@ def main() -> int:
     metadata=json.loads(metadata_path.read_text(encoding="utf-8"))
     if not isinstance(metadata,dict):
         parser.error("Metadata JSON must be an object.")
+    made_for_kids=metadata.get("made_for_kids")
+    if not isinstance(made_for_kids,bool):
+        parser.error("Metadata JSON must explicitly set made_for_kids to true or false after review.")
     youtube=build_upload_service(args.client_secrets,args.token_file)
     result=upload_approved_video(
         youtube,args.video,title=str(metadata.get("title","")),
-        description=str(metadata.get("description","")),
+        description=str(metadata.get("description","")), made_for_kids=made_for_kids,
         tags=metadata.get("tags",[]),publish_at=args.publish_at,
     )
     print(json.dumps(result,ensure_ascii=False,indent=2))

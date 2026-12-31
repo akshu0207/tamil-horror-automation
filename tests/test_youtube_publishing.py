@@ -12,7 +12,7 @@ def test_upload_requires_nonempty_mp4(tmp_path):
     path=tmp_path/"video.mp4"
     path.write_bytes(b"")
     with pytest.raises(ValueError,match="non-empty MP4"):
-        upload_approved_video(object(),path,title="Title",description="Description")
+        upload_approved_video(object(),path,title="Title",description="Description",made_for_kids=False)
 
 
 def test_upload_rejects_non_mp4(tmp_path):
@@ -26,7 +26,7 @@ def test_upload_rejects_naive_or_past_schedule(tmp_path):
     path=tmp_path/"video.mp4"
     path.write_bytes(b"video")
     with pytest.raises(ValueError,match="future timezone-aware"):
-        upload_approved_video(object(),path,title="Title",description="Description",
+        upload_approved_video(object(),path,title="Title",description="Description",made_for_kids=False,
                               publish_at="2020-01-01T10:00:00")
 
 

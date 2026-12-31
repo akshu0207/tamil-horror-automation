@@ -302,6 +302,7 @@ def upload_approved_video(
     *,
     title: str,
     description: str,
+    made_for_kids: bool,
     tags: list[str] | tuple[str, ...] = (),
     category_id: str = "24",
     publish_at: str | None = None,
@@ -317,10 +318,12 @@ def upload_approved_video(
         raise ValueError("Reviewed title and description are required.")
     if privacy_status not in {"private", "unlisted", "public"}:
         raise ValueError("privacy_status must be private, unlisted or public.")
+    if not isinstance(made_for_kids, bool):
+        raise ValueError("made_for_kids must be explicitly reviewed as true or false.")
     body: dict[str, Any] = {
         "snippet": {"title": title.strip(), "description": description.strip(),
                     "tags": list(tags), "categoryId": str(category_id)},
-        "status": {"privacyStatus": privacy_status, "selfDeclaredMadeForKids": False},
+        "status": {"privacyStatus": privacy_status, "selfDeclaredMadeForKids": made_for_kids},
     }
     if publish_at:
         from datetime import datetime, timezone
@@ -330,7 +333,7 @@ def upload_approved_video(
         body["status"] = {
             "privacyStatus": "private",
             "publishAt": scheduled.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
-            "selfDeclaredMadeForKids": False,
+            "selfDeclaredMadeForKids": made_for_kids,
         }
     try:
         from googleapiclient.http import MediaFileUpload
