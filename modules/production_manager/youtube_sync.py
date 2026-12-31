@@ -176,6 +176,7 @@ class YouTubeSyncService:
         warnings: list[str] = []
         comment_total = 0
         reports: list[dict[str, Any]] = []
+        comment_reports: dict[str, dict[str, Any]] = {}
 
         for index, video in enumerate(videos):
             stats = stats_by_id.get(video.video_id, {})
@@ -238,7 +239,7 @@ class YouTubeSyncService:
                     comments = list_video_comments(self.comments_youtube, video.video_id)
                     self.store.save_comments(comments)
                     comment_total += len(comments)
-                    reports[-1]["comment_themes"] = summarize_comment_themes(c.text for c in comments) if reports else {}
+                    comment_reports[video.video_id] = summarize_comment_themes(c.text for c in comments)
                 except Exception as exc:
                     warnings.append(f"Public comments unavailable for {video.video_id}: {exc}")
 
@@ -246,7 +247,7 @@ class YouTubeSyncService:
         return {
             "channel": channel, "date_range": {"start": start_date, "end": end_date},
             "videos_synced": len(videos), "comments_synced": comment_total,
-            "video_reports": reports, "warnings": warnings,
+            "video_reports": reports, "comment_reports": comment_reports, "warnings": warnings,
             "limitations": [
                 "Read-only sync; no uploads, replies, moderation or publishing.",
                 "Impressions and CTR are not populated by this adapter; do not infer thumbnail performance from missing data.",
