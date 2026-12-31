@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 
 from modules.production_manager.store import ProductionStore
 from modules.production_manager.workflow import ReleaseWorkflow
+from modules.production_manager.youtube_sync import YouTubeSyncStore
 
 
 DASHBOARD_HTML = r"""<!doctype html>
@@ -65,6 +66,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <label><input name="verified" type="checkbox" required style="width:auto"> I checked this balance in my provider account</label>
 <button type="submit">Save verified balance</button><div class="notice" id="budgetNotice"></div>
 </form></section></div>
+<section class="card section"><h2>YouTube audience intelligence</h2><div id="youtubeSummary" class="muted">No channel sync yet. Run the read-only YouTube sync to populate this section.</div></section>
 <section class="card section"><h2>Recent production activity</h2><div id="events" class="muted">Loading…</div></section>
 <footer>Safety: this local dashboard cannot generate videos, spend credits, upload, schedule or publish to YouTube, or reply to comments. Those actions remain separate and require explicit approval.</footer>
 </main>
@@ -76,6 +78,7 @@ el('metrics').innerHTML=[
 ['Approvals',c.approvals],['Generation records',c.generations],['Imported footage',c.footage_assets]
 ].map(([k,v])=>'<div class="card"><div class="muted">'+k+'</div><div class="metric">'+v+'</div></div>').join('');
 const b=d.latest_budget; if(b){el('metrics').innerHTML+='<div class="card" style="grid-column:1/-1"><div class="muted">Latest manually verified Kling balance</div><div class="metric">'+b.credits_granted+' credits</div><div class="muted">'+b.month+' · expires '+(b.credits_expire_on||'not recorded')+' · reserve '+b.reserve_percent+'%</div></div>'}
+const y=d.youtube; const last=y.last_sync; el('youtubeSummary').innerHTML=last?('<strong>'+y.videos_stored+' videos · '+y.comments_stored+' comments stored</strong><div class="muted">Last sync: '+safe(last.completed_at)+' · '+safe(last.channel_title)+'</div>'):'No channel sync yet. Run the read-only YouTube sync to populate this section.';
 el('events').innerHTML=d.recent_events.length?d.recent_events.map(e=>'<div class="event"><strong>'+safe(e.event_type)+' · '+safe(e.entity_key)+'</strong><small>'+safe(e.created_at)+'</small></div>').join(''):'<div class="empty">No activity yet. Create your first release plan to get started.</div>';
 }
 function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -87,7 +90,9 @@ refresh().catch(e=>{el('metrics').textContent=e.message});
 
 
 def build_dashboard_payload(store: ProductionStore) -> dict[str, Any]:
-    return store.dashboard_snapshot()
+    payload = store.dashboard_snapshot()
+    payload['youtube'] = YouTubeSyncStore(store.database).dashboard_summary()
+    return payload
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
