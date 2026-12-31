@@ -229,6 +229,137 @@ def render_video(
     return output
 
 
+
+def build_clip_render_command(
+    *,
+    clips: list[dict[str, Any]],
+    audio_path: Path,
+    output_path: Path,
+    width: int = 1080,
+    height: int = 1920,
+    fps: int = 30,
+    subtitle_path: Path | None = None,
+    ffmpeg: str = "ffmpeg",
+    tail_pad_seconds: float = 0.0,
+) -> list[str]:
+    """Build a vertical MP4 render command from imported Kling video clips."""
+    if width <= 0 or height <= 0 or fps <= 0:
+        raise ValueError("Video width, height and fps must be positive integers.")
+    if not clips:
+        raise ValueError("At least one imported video clip is required.")
+    if tail_pad_seconds < 0:
+        raise ValueError("tail_pad_seconds cannot be negative.")
+
+    command = [ffmpeg, "-y"]
+    for clip in clips:
+        command.extend(["-i", str(clip["resolved_path"])])
+    audio_index = len(clips)
+    command.extend(["-i", str(audio_path)])
+
+    filters: list[str] = []
+    labels: list[str] = []
+    for index, clip in enumerate(clips):
+        duration = float(clip["duration"])
+        if duration <= 0:
+            raise ValueError(f"Clip {index + 1} duration must be positive.")
+        label = f"clip{index}"
+        labels.append(f"[{label}]")
+        chain = (
+            f"[{index}:v]trim=duration={duration:.3f},setpts=PTS-STARTPTS,"
+            f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+            f"crop={width}:{height},setsar=1,fps={fps},format=yuv420p"
+        )
+        if index == len(clips) - 1 and tail_pad_seconds > 0:
+            chain += f",tpad=stop_mode=clone:stop_duration={tail_pad_seconds:.3f}"
+        filters.append(chain + f"[{label}]")
+    filters.append("".join(labels) + f"concat=n={len(clips)}:v=1:a=0[video]")
+
+    video_output = "[video]"
+    if subtitle_path:
+        filters.append(
+            f"[video]subtitles=filename='{_escape_subtitle_path(subtitle_path)}'[captioned]"
+        )
+        video_output = "[captioned]"
+    command.extend([
+        "-filter_complex", ";".join(filters),
+        "-map", video_output,
+        "-map", f"{audio_index}:a:0",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+        "-pix_fmt", "yuv420p", "-r", str(fps),
+        "-c:a", "aac", "-b:a", "192k",
+        "-shortest", "-movflags", "+faststart", str(output_path),
+    ])
+    return command
+
+
+def render_kling_clips(
+    manifest_path: str | Path,
+    audio_path: str | Path,
+    output_path: str | Path,
+    *,
+    subtitle_path: str | Path | None = None,
+    ffmpeg: str = "ffmpeg",
+    ffprobe: str = "ffprobe",
+) -> Path:
+    """Assemble imported Kling clips with a finished audio master and optional SRT."""
+    if not shutil.which(ffmpeg):
+        raise RuntimeError("ffmpeg was not found. Install FFmpeg and add it to PATH.")
+    manifest_file = resolve_path(manifest_path)
+    with manifest_file.open("r", encoding="utf-8-sig") as handle:
+        manifest = json.load(handle)
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("clips"), list):
+        raise ValueError("Clip manifest must contain a clips array.")
+    if not manifest.get("ready_for_assembly"):
+        raise ValueError("Clip manifest is incomplete; import every unique shot before rendering.")
+    if not manifest["clips"]:
+        raise ValueError("Clip manifest contains no video clips.")
+
+    base = manifest_file.parent
+    clips: list[dict[str, Any]] = []
+    for index, item in enumerate(manifest["clips"], start=1):
+        if not isinstance(item, dict) or not item.get("path"):
+            raise ValueError(f"Clip entry {index} is missing its path.")
+        path = resolve_path(item["path"], base=base)
+        if not path.is_file() or path.stat().st_size == 0:
+            raise FileNotFoundError(f"Imported Kling clip is missing or empty: {path}")
+        duration = float(item.get("duration_seconds", 0))
+        if duration <= 0:
+            raise ValueError(f"Clip entry {index} has an invalid duration.")
+        clips.append({"resolved_path": path, "duration": duration})
+
+    audio = resolve_path(audio_path)
+    if not audio.is_file():
+        raise FileNotFoundError(f"Audio track not found: {audio}")
+    required_assets = [item["resolved_path"] for item in clips] + [audio]
+    validate_production_assets(
+        manifest.get("assets"), required_assets, base=manifest_file.parent
+    )
+
+    settings = manifest.get("video", {})
+    width, height, fps = (
+        int(settings.get("width", 1080)),
+        int(settings.get("height", 1920)),
+        int(settings.get("fps", 30)),
+    )
+    subtitles = resolve_path(subtitle_path) if subtitle_path else None
+    if subtitles and not subtitles.is_file():
+        raise FileNotFoundError(f"Subtitle file not found: {subtitles}")
+    audio_duration = probe_duration(audio, ffprobe=ffprobe)
+    planned_duration = sum(item["duration"] for item in clips)
+    tail_pad = max(0.0, audio_duration - planned_duration)
+    output = resolve_path(output_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    command = build_clip_render_command(
+        clips=clips, audio_path=audio, output_path=output,
+        width=width, height=height, fps=fps, subtitle_path=subtitles,
+        ffmpeg=ffmpeg, tail_pad_seconds=tail_pad,
+    )
+    _run(command)
+    if not output.is_file() or output.stat().st_size == 0:
+        raise RuntimeError("Kling clip assembly did not produce a non-empty MP4.")
+    return output
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Render a vertical Tamil horror MP4.")
     parser.add_argument("--manifest", required=True, help="JSON scene manifest")

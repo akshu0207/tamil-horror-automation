@@ -53,11 +53,17 @@ def main() -> int:
     record = ProductionRunRecorder(
         ProductionStore(args.database), args.output_directory
     ).record(run)
+    animation_job = None
+    if run.blueprint is not None and run.review is not None and run.review.passed:
+        animation_job = orchestrator.prepare_animation(run)
     print(f"Director status: {run.status}")
     print(f"Episode: {run.episode.title if run.episode else 'not created'}")
     print(f"Scenes: {len(run.direction.scenes) if run.direction else 0}")
     print(f"Shots recorded: {len(record['shot_records'])}")
     print(f"Production artifact: {record['artifact_path']}")
+    if animation_job is not None:
+        print(f"Kling package: {animation_job.artifact_path}")
+        print("Kling generation: manual website handoff; no credits were spent.")
     if run.error:
         print(f"ERROR: {run.error}")
     for stage in run.stages:

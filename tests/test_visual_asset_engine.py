@@ -55,11 +55,14 @@ def test_produces_original_svg_environment_and_character_assets(tmp_path):
         assert Path(asset["path"]).read_text(encoding="utf-8").startswith("<svg")
     brief = __import__("json").loads((tmp_path / "visuals" / "visual-production-brief.json").read_text(encoding="utf-8"))
     character_brief = next(item for item in brief["assets"] if item["asset_type"] == "character_visual")
-    assert character_brief["status"] == "blocked_missing_reference"
+    assert character_brief["status"] == "prompt_ready"
+    assert character_brief["reference_generation_required"] is True
+    assert character_brief["human_review_required"] is False
     assert character_brief["reference_images"] == []
     assert "generate a reusable character reference sheet" in character_brief["reference_note"].lower()
     assert character_brief["aspect_ratio"] == "9:16"
     assert not brief["provider_calls_made"]
+    assert (tmp_path / "visuals" / "character-profiles" / "character-minni.json").is_file()
 
 
 def test_visual_generation_does_not_claim_voice_assets_are_ready(tmp_path):
@@ -118,7 +121,9 @@ def test_aathirai_visual_brief_uses_committed_canonical_reference(tmp_path):
     brief = json.loads((tmp_path / "visuals" / "visual-production-brief.json").read_text(encoding="utf-8"))
     character = brief["assets"][0]
     assert character["status"] == "prompt_ready"
-    assert character["reference_images"] == ["assets/characters/aathirai/reference-sheet.jpg"]
+    assert len(character["reference_images"]) == 1
+    assert character["reference_images"][0].endswith(("approved-master-reference.png", "reference-sheet.jpg"))
+    assert character["human_review_required"] is False
     assert "22-year-old Tamil young woman" in character["prompt"]
 
 

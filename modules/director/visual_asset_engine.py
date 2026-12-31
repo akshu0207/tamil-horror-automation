@@ -7,7 +7,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from modules.director.asset_manager import AssetProductionManager
-from modules.director.character_profiles import load_character_profile, resolve_character_reference_path
+from modules.director.character_profiles import (
+    load_character_profile, resolve_character_reference_path,
+    save_generated_character_profile,
+)
 from modules.director.models import EpisodePitch
 from modules.director.production_blueprint import ProductionBlueprint
 from modules.director.scene_direction import DirectionPlan
@@ -142,10 +145,19 @@ class VisualAssetEngine:
                     if character is None:
                         raise ValueError("Blueprint references an unknown character identity.")
                     profile = None
+                    profile_directory = root / "character-profiles"
                     try:
                         profile = load_character_profile(requirement.character_id or "")
                     except FileNotFoundError:
-                        profile = None
+                        try:
+                            profile = load_character_profile(
+                                requirement.character_id or "", profile_directory
+                            )
+                        except FileNotFoundError:
+                            # The Director owns character-bible creation; no manual character approval.
+                            profile = save_generated_character_profile(
+                                character, profile_directory
+                            )
                     reference_path = (
                         resolve_character_reference_path(profile)
                         if profile is not None else None
@@ -213,7 +225,7 @@ class VisualAssetEngine:
                 "visual_style": "cinematic_3d_anime_horror",
                 "default_aspect_ratio": "9:16",
                 "provider_calls_made": False,
-                "human_review_required": True,
+                "human_review_required": False,
                 "assets": prompt_briefs,
                 "limitations": [
                     "SVG files in this directory are placeholders, not final cinematic artwork.",

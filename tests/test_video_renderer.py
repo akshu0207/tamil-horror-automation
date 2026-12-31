@@ -8,6 +8,8 @@ from modules.video_engine.video_renderer import (
     fit_scene_durations,
     load_manifest,
     render_video,
+    build_clip_render_command,
+    render_kling_clips,
 )
 
 
@@ -111,3 +113,35 @@ def test_render_blocks_assets_without_rights_metadata(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError, match="rights metadata missing"):
         render_video(manifest, audio, tmp_path / "out.mp4")
+
+
+def test_build_clip_command_normalizes_and_concatenates_video_inputs(tmp_path):
+    clips = [
+        {"resolved_path": tmp_path / "one.mp4", "duration": 5},
+        {"resolved_path": tmp_path / "two.mp4", "duration": 5},
+    ]
+    command = build_clip_render_command(
+        clips=clips, audio_path=tmp_path / "audio.mp3",
+        output_path=tmp_path / "final.mp4", tail_pad_seconds=2,
+    )
+    graph = command[command.index("-filter_complex") + 1]
+    assert "concat=n=2:v=1:a=0[video]" in graph
+    assert "scale=1080:1920:force_original_aspect_ratio=increase" in graph
+    assert "tpad=stop_mode=clone:stop_duration=2.000" in graph
+    assert command[command.index("-map") + 1] == "[video]"
+    assert "2:a:0" in command
+
+
+def test_kling_clip_render_requires_rights_metadata_before_ffmpeg(tmp_path, monkeypatch):
+    clip = tmp_path / "shot.mp4"
+    audio = tmp_path / "audio.mp3"
+    clip.write_bytes(b"video")
+    audio.write_bytes(b"audio")
+    manifest = tmp_path / "clips.json"
+    manifest.write_text(json.dumps({
+        "ready_for_assembly": True,
+        "clips": [{"shot_id": "shot-1", "path": str(clip), "duration_seconds": 5}],
+    }), encoding="utf-8")
+    monkeypatch.setattr("modules.video_engine.video_renderer.shutil.which", lambda _: "ffmpeg")
+    with pytest.raises(ValueError, match="rights metadata missing"):
+        render_kling_clips(manifest, audio, tmp_path / "final.mp4")

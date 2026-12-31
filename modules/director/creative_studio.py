@@ -109,7 +109,7 @@ def build_creative_studio_brief(
                 "What must remain unresolved, and what must be resolved now?",
             ],
         },
-        "human_review_required": True,
+        "human_review_required": False,
         "limitations": [
             "This is an automated editorial planning brief; it does not itself rewrite dialogue.",
             "Tamil script detection is only a character-range check; it does not validate grammar, dialect, naturalness or pronunciation.",

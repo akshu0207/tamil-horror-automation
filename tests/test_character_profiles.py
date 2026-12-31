@@ -88,3 +88,21 @@ def test_aathirai_reference_image_is_committed_and_registered():
     assert (repository_root / asset_path).is_file()
     assert profile.production_status["final_reference_image"] == "approved_master_reference_local"
 
+
+
+def test_generated_character_profile_is_persisted_and_reloadable(tmp_path):
+    from modules.director.models import CharacterBlueprint
+    from modules.director.character_profiles import save_generated_character_profile
+
+    character = CharacterBlueprint(
+        name="மாலா", role="supporting lead",
+        visual_identity="A 28-year-old Tamil woman with a short curly braid and rust-red cotton saree.",
+        personality=["observant", "protective"], voice_notes="Low, steady Tamil voice",
+        backstory="She runs the village library.", character_id="mala-test",
+    )
+    profile = save_generated_character_profile(character, tmp_path / "generated")
+    loaded = load_character_profile("mala-test", tmp_path)
+    assert loaded.canonical_name == "மாலா"
+    assert loaded.visual_reference["status"] == "pending_automatic_generation"
+    assert "village library" in loaded.story_rules["backstory"]
+    assert profile.character_id == loaded.character_id

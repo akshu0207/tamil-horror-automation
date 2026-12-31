@@ -344,6 +344,33 @@ for the optional read-only channel analytics setup. See
 production records and approval safeguards.
 
 
+### Kling manual clip handoff
+
+The Director CLI now exports a shot package with stable shot IDs as part of the
+planning run. Start it with your configured creative provider:
+
+```powershell
+python -m modules.production_manager.director_cli --provider ollama --character aathirai
+```
+
+Use the exact Kling package path printed by the CLI. Generate those shots in Kling,
+save each download into `input/kling/` using the matching shot ID as the filename
+(for example `scene-001-shot-001.mp4`), then import them:
+
+```powershell
+python -m modules.production_manager.clip_ingest --package .\output\kling\YOUR_EPISODE_ID.json
+```
+
+The importer copies exact matches into `output/assets/clips/` and writes
+`output/production/clip-manifest.json`. It never guesses when a file is missing
+or when multiple downloads match the same shot. Unmatched and ambiguous files are
+reported for correction. It does not log into Kling or spend credits.
+
+Imported clips can be assembled with `render_kling_clips` after a finished audio
+master, optional SRT, and explicit rights/provenance records are present in the
+clip manifest. The render path deliberately fails closed when rights metadata is
+missing; a file import is not proof of commercial-use permission.
+
 ### Media production handoff
 
 Create a local work package from a recorded production blueprint using `build_media_plan(blueprint.to_dict(), asset_paths, voice_by_character={...})`. It maps planned shots to visual assets, dialogue lines to separate voice-generation tasks, and sound cues to original/cleared asset tasks. Missing visual mappings block render readiness. The plan does not generate voice automatically or assert that a file path is rights-cleared.

@@ -86,6 +86,79 @@ class CharacterProfile:
         return replace(episode, characters=characters)
 
     @classmethod
+    def from_blueprint(cls, character: CharacterBlueprint) -> "CharacterProfile":
+        """Create a reusable character bible from an AI-generated cast member."""
+        try:
+            visual = json.loads(character.visual_identity)
+            if not isinstance(visual, dict):
+                raise ValueError("visual identity must be an object")
+        except (json.JSONDecodeError, TypeError, ValueError):
+            visual = {"description": character.visual_identity}
+        age_text = " ".join(str(value) for value in visual.values() if isinstance(value, str))
+        import re
+        match = re.search(r"\b(1[8-9]|[2-9][0-9])[- ]year[- ]old\b", age_text, re.IGNORECASE)
+        age = int(match.group(1)) if match else 25
+        style = visual.get("style", "Cinematic 3D anime horror with natural human proportions.")
+        description = character.visual_identity
+        generation_prompt = (
+            "Create an original reusable cinematic 3D anime character reference sheet in vertical 9:16. "
+            f"Character: {character.name}. Role: {character.role}. Visual identity: {description}. "
+            f"Personality: {', '.join(character.personality)}. Voice direction: {character.voice_notes}. "
+            "Show a clear full-body design and consistent face details; natural anatomy, expressive "
+            "restrained acting, detailed materials, grounded contemporary Tamil setting. "
+            "This is an original character; do not resemble existing franchises or real people."
+        )
+        return cls(
+            character_id=character.character_id,
+            canonical_name=character.name,
+            romanized_name=character.character_id,
+            nickname=character.name,
+            nickname_romanized=character.character_id,
+            nickname_origin="Created autonomously by the AI Director for an original episode.",
+            age=age,
+            language={
+                "primary": "Tamil",
+                "dialogue_style": "Natural, character-specific contemporary spoken Tamil.",
+                "voice_direction": character.voice_notes or "Expressive, emotionally grounded delivery.",
+            },
+            personality={
+                "traits": list(character.personality),
+                "role": character.role,
+                "backstory": character.backstory,
+            },
+            visual_identity={
+                **visual,
+                "style": style,
+                "description": description,
+                "age_presentation": f"{age}-year-old adult presentation; preserve the character's specified age.",
+            },
+            performance_rules=(
+                "Preserve face shape, skin tone, hair silhouette, body proportions and signature wardrobe.",
+                "Use believable facial acting and natural body mechanics.",
+                "Keep voice, behaviour and emotional reactions consistent across shots.",
+            ),
+            story_rules={
+                "role": character.role,
+                "backstory": character.backstory,
+                "continuity": "Preserve established facts and relationships across appearances.",
+                "originality": "Maintain an original design and story identity.",
+            },
+            visual_reference={
+                "status": "pending_automatic_generation",
+                "asset_path": f"output/assets/characters/{character.character_id}/reference.png",
+                "generation_prompt": generation_prompt,
+                "negative_prompt": "inconsistent face, changing hair or wardrobe, distorted anatomy, childlike proportions unless explicitly specified, text, watermark, copied franchise design",
+            },
+            production_status={
+                "character_bible": "generated_by_director",
+                "final_reference_image": "pending_automatic_generation",
+                "voice_reference": "pending",
+                "animation_provider": "not_locked",
+                "location_and_backstory": "generated_from_episode_pitch",
+            },
+        )
+
+    @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "CharacterProfile":
         required = (
             "character_id", "canonical_name", "romanized_name", "nickname",
@@ -132,7 +205,12 @@ def load_character_profile(
     """Load a character by stable ID, without contacting an AI provider."""
     if not character_id or Path(character_id).name != character_id:
         raise ValueError("character_id must be a simple file-safe identifier.")
-    path = Path(directory) / f"{character_id}.json"
+    base = Path(directory)
+    path = base / f"{character_id}.json"
+    if not path.is_file():
+        generated_path = base / "generated" / f"{character_id}.json"
+        if generated_path.is_file():
+            path = generated_path
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
@@ -144,4 +222,35 @@ def load_character_profile(
     profile = CharacterProfile.from_dict(data)
     if profile.character_id != character_id:
         raise ValueError("Character profile ID does not match its filename.")
+    return profile
+
+
+def save_generated_character_profile(
+    character: CharacterBlueprint,
+    directory: str | Path = DEFAULT_CHARACTER_DIRECTORY / "generated",
+) -> CharacterProfile:
+    """Persist an AI-created character bible without a human approval gate."""
+    profile = CharacterProfile.from_blueprint(character)
+    root = Path(directory)
+    root.mkdir(parents=True, exist_ok=True)
+    target = root / f"{profile.character_id}.json"
+    target.write_text(
+        json.dumps({
+            "character_id": profile.character_id,
+            "canonical_name": profile.canonical_name,
+            "romanized_name": profile.romanized_name,
+            "nickname": profile.nickname,
+            "nickname_romanized": profile.nickname_romanized,
+            "nickname_origin": profile.nickname_origin,
+            "age": profile.age,
+            "language": profile.language,
+            "personality": profile.personality,
+            "visual_identity": profile.visual_identity,
+            "performance_rules": list(profile.performance_rules),
+            "story_rules": profile.story_rules,
+            "visual_reference": profile.visual_reference,
+            "production_status": profile.production_status,
+        }, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
     return profile

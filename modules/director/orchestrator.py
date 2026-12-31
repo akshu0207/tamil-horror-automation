@@ -208,12 +208,12 @@ class AutonomousProductionOrchestrator:
         final rendered video is the sole user review checkpoint. The default
         Kling adapter remains a manual-import adapter and never spends credits.
         """
-        if run.status != "ready_for_production" or not run.asset_audit or not run.asset_audit.get("ready"):
-            raise RuntimeError(
-                "Animation export is blocked until the production run passes its asset audit."
-            )
+        if run.status in {"failed", "blocked_by_narrative_review"}:
+            raise RuntimeError("Animation prompt export requires a successful creative and narrative run.")
         if run.blueprint is None:
             raise RuntimeError("Animation export requires a production blueprint.")
+        if run.review is not None and not run.review.passed:
+            raise RuntimeError("Animation prompt export is blocked by narrative quality findings.")
         if self.lead_character_profile is None:
             raise RuntimeError(
                 "Animation export requires a configured canonical lead character profile."

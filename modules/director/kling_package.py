@@ -127,7 +127,7 @@ class KlingPackageBuilder:
             shots=tuple(shots),
             usage_note=(
                 "Manual-import prompt package only. Add the approved original character "
-                "reference image in Kling before generating. Review each prompt and the "
+                "reference image in Kling before generating. Use the prepared prompts; verify the "
                 "current model, duration, credit cost, and commercial-use terms. "
                 "No credits are spent by this exporter."
             ),

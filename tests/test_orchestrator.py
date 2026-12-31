@@ -5,7 +5,6 @@ from modules.director.memory import DirectorMemory
 from modules.director.narrative_review import NarrativeReviewReport, ReviewFinding
 from modules.director.orchestrator import AutonomousProductionOrchestrator
 from modules.director.screenplay_engine import OfflineScreenplayProvider, ScreenplayEngine
-from dataclasses import replace
 
 import pytest
 
@@ -128,16 +127,17 @@ def test_animation_export_has_no_intermediate_human_approval_gate(tmp_path):
         animation_output_directory=str(tmp_path / "kling"),
     )
     result = orchestrator.run()
-    ready_result = replace(result, status="ready_for_production", asset_audit={"ready": True})
-    job = orchestrator.prepare_animation(ready_result)
+    job = orchestrator.prepare_animation(result)
     assert job.status == "awaiting_manual_generation"
 
 
-def test_animation_export_waits_for_asset_readiness(tmp_path):
+def test_animation_prompt_export_does_not_wait_for_generated_assets(tmp_path):
     profile = load_character_profile("aathirai")
-    result = make_orchestrator(tmp_path, lead_character_profile=profile).run()
-    with pytest.raises(RuntimeError, match="passes its asset audit"):
-        make_orchestrator(tmp_path, lead_character_profile=profile).prepare_animation(result)
+    orchestrator = make_orchestrator(tmp_path, lead_character_profile=profile)
+    result = orchestrator.run()
+    assert result.status == "awaiting_assets"
+    job = orchestrator.prepare_animation(result)
+    assert job.status == "awaiting_manual_generation"
 
 
 def test_animation_export_maps_blueprint_to_persistent_kling_job(tmp_path):
@@ -150,9 +150,7 @@ def test_animation_export_maps_blueprint_to_persistent_kling_job(tmp_path):
         animation_output_directory=str(tmp_path / "kling"),
     )
     result = orchestrator.run()
-    ready_result = replace(result, status="ready_for_production", asset_audit={"ready": True})
-
-    job = orchestrator.prepare_animation(ready_result)
+    job = orchestrator.prepare_animation(result)
 
     assert job.provider == "kling_manual"
     assert job.status == "awaiting_manual_generation"
@@ -167,6 +165,5 @@ def test_animation_export_maps_blueprint_to_persistent_kling_job(tmp_path):
 
 def test_animation_export_requires_canonical_character_profile(tmp_path):
     result = make_orchestrator(tmp_path).run()
-    ready_result = replace(result, status="ready_for_production", asset_audit={"ready": True})
     with pytest.raises(RuntimeError, match="canonical lead character profile"):
-        make_orchestrator(tmp_path).prepare_animation(ready_result)
+        make_orchestrator(tmp_path).prepare_animation(result)
