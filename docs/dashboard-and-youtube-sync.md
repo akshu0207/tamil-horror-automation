@@ -74,6 +74,31 @@ most five videos when a public API key is configured. This is intentionally
 bounded to control API quota. Increase limits only after checking current
 Google quota costs and channel size.
 
+
+## Optional daily sync on Windows
+
+First complete one manual sync so Google OAuth consent and the local refresh token
+are established. Then, from the repository root, register a daily Windows Task
+Scheduler job:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\register_youtube_sync_task.ps1 -StartTime "09:00"
+```
+
+The task runs under the current interactive Windows user, uses the rolling
+28-day window ending yesterday, and writes logs to `logs/youtube-sync.log`.
+The user must be signed in for the interactive task to run. The schedule is
+optional and is not created automatically by installing the project.
+
+Remove it with:
+
+```powershell
+Unregister-ScheduledTask -TaskName "AI Director YouTube Read-only Sync" -Confirm:$false
+```
+
+This scheduled task only reads YouTube data and writes local reports. It does
+not publish videos or respond to viewers.
+
 ## How diagnosis works
 
 - Duration is used only to label short-form candidates (up to 180 seconds) versus long-form candidates. The API response used here does not provide reliable aspect-ratio evidence, so confirm whether a candidate is actually a Short before drawing conclusions.
