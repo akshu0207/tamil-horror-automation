@@ -66,7 +66,7 @@ Do not promise a view count, claim hashtags guarantee reach, or label correlatio
 
 ## Delivery phases
 
-- Phase 1 — Budget foundation: verified Kling balance/cost inputs, expiry-aware 30-day plan, reserve and no-credit-spend export. Initial planner added; unit tests are authored and need to be run locally.
+- Phase 1 — Budget foundation: verified Kling balance/cost inputs, expiry-aware 30-day plan, reserve and no-credit-spend export. Initial planner tests passed in the user's local full suite (197 tests); later YouTube adapter and diagnostics tests still need local verification.
 - Phase 2 — Production manager: persistent production calendar, shot-level cost ledger, approval records, import checklist, render queue and weekly episode packaging.
 - Phase 3 — YouTube read-only integration: OAuth setup, channel/video sync, comments/replies ingestion, analytics and Reporting API adapters, local SQLite cache.
 - Phase 4 — Audience analyst: retention/CTR/traffic-source/comment analysis, evidence-backed weekly report and test recommendations.
