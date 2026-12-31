@@ -86,6 +86,29 @@ for scene in plan.scenes:
         print(shot.number, shot.shot_type, shot.framing, shot.camera_movement)
 ```
 
+## Production Blueprint Engine
+
+`production_blueprint.py` and `production_blueprint_engine.py` create a render-independent production blueprint from a pitch, screenplay, and validated direction plan.
+
+- Preserve episode, screenplay, and direction-plan IDs for traceability.
+- Map directed shots to shot timing, shot type, framing, camera movement, and visual asset keys.
+- Carry dialogue in sequence order with speaker, text, and delivery. This is not measured audio timing or lip-sync data.
+- Carry scene sound cues and outgoing transitions.
+- Declare required environment and reusable character visual assets. Reused character visual requirements are deduplicated by stable character ID.
+- New asset requirements begin with `rights_status="pending"`; no asset is silently treated as cleared.
+
+Example:
+
+```python
+from modules.director.production_blueprint_engine import ProductionBlueprintEngine
+
+blueprint = ProductionBlueprintEngine().create(episode_pitch, screenplay, direction_plan)
+print(blueprint.to_dict())
+print("Assets needing review:", blueprint.pending_asset_keys)
+```
+
+This stage does not generate images, voices, animation, or sound. It does not verify ownership or licences and does not replace the renderer's fail-closed media-rights gate. The blueprint is a production handoff contract; actual asset files and rights evidence must be supplied and checked by later stages.
+
 ## Validation boundary
 
 The current validator is deterministic. It can detect structural errors, unknown
