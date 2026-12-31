@@ -127,3 +127,41 @@ Original creation is a product requirement, not an optional writing preference.
 
 The target is original work by design, with layered checks and a human review
 gate—not a false promise of zero possible similarity.
+
+
+## Asset production management
+
+The production blueprint declares required environment visuals, reusable character
+visuals, individual dialogue voice assets, and scene sound-effect assets. The
+local `AssetProductionManager` stores supplied files and their declared rights
+metadata in a separate SQLite database (`data/director_assets.sqlite3`).
+
+Example:
+
+```python
+from modules.director.asset_manager import AssetProductionManager
+
+assets = AssetProductionManager()
+assets.register(
+    "scene-001-environment",
+    "environment_visual",
+    "assets/visuals/scene_001.png",
+    {
+        "path": "assets/visuals/scene_001.png",
+        "rights_basis": "original",
+        "creator": "Your name or team",
+        "media_type": "image",
+        "creation_method": "Describe how this original asset was created",
+    },
+)
+report = assets.audit(blueprint, base=".")
+print(report)
+```
+
+The audit blocks readiness when required files are missing, rejected, or have
+invalid declared rights metadata. A type-based reuse lookup is only a candidate
+list: it does not establish that an image depicts the correct character or
+matches a world's canonical appearance. Rights metadata is a declaration and
+must be checked against actual licence/creation evidence by a responsible person.
+The manager does not generate visuals, synthesize voices, animate characters,
+perform lip-sync, or publish videos.
