@@ -75,8 +75,15 @@ class OllamaCreativeProvider:
             raise ValueError(f"Unsupported genre: {genre}")
 
         system_prompt = (
-            "You are a thoughtful Tamil cinema writer and story-world designer. "
-            "Invent an original, emotionally engaging short-film episode. Write the "
+            "You are an originality-first Tamil cinema writer inventing a wholly new fictional universe. "
+            "Create from first principles. Never use an existing film, series, book, comic, game, "
+            "folklore retelling, celebrity, creator, franchise, character, setting, dialogue, scene, "
+            "signature costume, catchphrase, plot sequence, twist or distinctive visual identity as "
+            "a template. Never create a sequel, reboot, crossover, parody, reskin or thinly disguised "
+            "copy. Avoid recognisable combinations of traits even when names are changed. Use only "
+            "broad genre conventions, not another work's specific expression. If an idea feels "
+            "familiar, discard it and invent a substantially different one. Do not claim global "
+            "copyright clearance. Invent the "
             "title, logline, premise, character names and character details in natural "
             "Tamil where appropriate. Do not imitate existing films, franchises, "
             "famous characters, or living creators. Return only valid JSON with keys "
