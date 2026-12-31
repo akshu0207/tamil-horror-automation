@@ -25,6 +25,7 @@ and memory are built around them.
 - Block final video rendering unless every scene image and the final audio master has a complete rights/provenance record.
 - Expand pitches into structured screenplays with scene action, emotional beats, camera directions, sound cues, and dialogue.
 - Keep deterministic offline providers for development and automated tests; these are scaffolds, not AI-quality creative generation.
+- Store fictional worlds, stable character identities, relationships, and explicitly approved continuity events in local SQLite; non-canonical proposals are excluded from story context.
 - Run automated tests with pytest.
 
 ## Run the Director
@@ -72,9 +73,7 @@ The Director implementation lives in `modules/director/`:
 
 The optional local and hosted adapters can generate episode concepts and character
 blueprints. The hosted adapter can also expand a pitch into a structured screenplay.
-The default screenplay layer remains a deterministic offline scaffold. Persistent
-fictional-world continuity, visual generation, character animation, lip-sync, and
-automatic YouTube publishing are not yet implemented. A generated concept is a
+The default screenplay layer remains a deterministic offline scaffold. Persistent fictional-world continuity and canon storage are implemented as a provider-independent SQLite foundation. Visual generation, character animation, lip-sync, and automatic YouTube publishing are not yet implemented. A generated concept is a
 creative draft, not verified global originality or legal clearance. Prompts prohibit
 imitation and an internal text-similarity gate catches close collisions with archived
 project stories; neither can prove that an idea has never appeared anywhere in the
