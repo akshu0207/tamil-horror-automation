@@ -1,0 +1,184 @@
+"""Local-only AI Director dashboard and JSON API.
+
+Run with: python -m modules.production_manager.dashboard
+The server binds to loopback only and exposes no publish/generation endpoints.
+"""
+from __future__ import annotations
+
+import json
+from datetime import date
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+from modules.production_manager.store import ProductionStore
+from modules.production_manager.workflow import ReleaseWorkflow
+
+
+DASHBOARD_HTML = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Director · Production Desk</title>
+<style>
+:root{color-scheme:dark;--bg:#0d111b;--panel:#171e2d;--line:#2b3548;--muted:#9aa8bd;--text:#edf2fa;--accent:#a78bfa;--good:#75d6ad;--warn:#f4c779}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 0%,#252044 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 Inter,Segoe UI,Arial,sans-serif}
+main{max-width:1160px;margin:auto;padding:32px 22px 64px}.top{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:28px}
+.eyebrow{color:var(--accent);font-size:12px;letter-spacing:.18em;text-transform:uppercase;font-weight:700}
+h1{font-size:clamp(28px,5vw,42px);margin:4px 0}.sub{color:var(--muted);margin:0}
+.pill{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--good);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0}
+.card{background:linear-gradient(145deg,#1b2435,#151b29);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
+.metric{font-size:30px;font-weight:750;margin-top:5px}.muted{color:var(--muted)}.section{margin-top:22px}
+h2{font-size:18px;margin:0 0 14px}.cols{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
+label{display:block;color:var(--muted);font-size:13px;margin:10px 0 5px}
+input,textarea{width:100%;background:#0e1420;border:1px solid var(--line);border-radius:9px;padding:11px;color:var(--text);font:inherit}
+textarea{min-height:94px;resize:vertical}button{background:var(--accent);color:#171326;border:0;border-radius:9px;padding:11px 16px;font-weight:750;cursor:pointer;margin-top:14px}
+button:disabled{opacity:.5;cursor:wait}.notice{margin-top:12px;color:var(--good);min-height:22px}
+.event{padding:11px 0;border-bottom:1px solid var(--line)}.event:last-child{border:0}
+.event strong{display:block}.event small{color:var(--muted)}.empty{color:var(--muted);padding:12px 0}
+footer{color:var(--muted);font-size:12px;margin-top:24px}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
+</style></head>
+<body><main>
+<div class="top"><div><div class="eyebrow">AI Director · Studio Operations</div><h1>Production Desk</h1><p class="sub">Plan, track and review your Tamil horror releases.</p></div><div class="pill">LOCAL · READ / PLAN ONLY</div></div>
+<div class="grid" id="metrics"><div class="card">Loading production data…</div></div>
+<div class="cols section">
+<section class="card"><h2>Create a weekly release plan</h2>
+<form id="releaseForm">
+<label>Episode key</label><input name="episode_key" placeholder="aathirai-001" required>
+<label>Episode title</label><input name="title" placeholder="ஆதிரை: அந்த வீடு விழித்தது" required>
+<label>Week start date (Monday)</label><input name="week_start" type="date" required>
+<label>Five connected weekday Short titles (one per line)</label><textarea name="short_titles" placeholder="A strange sound&#10;The first clue&#10;Footsteps upstairs&#10;A warning&#10;The reveal" required></textarea>
+<label>Weekend compilation title (optional)</label><input name="compilation_title" placeholder="Leave blank to use episode title">
+<button type="submit">Save release plan</button><div class="notice" id="releaseNotice"></div>
+</form></section>
+<section class="card"><h2>Record verified Kling balance</h2>
+<p class="muted">Enter only the balance currently shown in your Kling account. This records your manual observation; it does not connect to Kling.</p>
+<form id="budgetForm">
+<label>Month (YYYY-MM)</label><input name="month" type="month" required>
+<label>Credits available</label><input name="credits_granted" type="number" min="0" step="1" required>
+<label>Expiry date (optional)</label><input name="credits_expire_on" type="date">
+<label>Reserve (%)</label><input name="reserve_percent" type="number" min="0" max="99.9" step=".1" value="15" required>
+<label><input name="verified" type="checkbox" required style="width:auto"> I checked this balance in my provider account</label>
+<button type="submit">Save verified balance</button><div class="notice" id="budgetNotice"></div>
+</form></section></div>
+<section class="card section"><h2>Recent production activity</h2><div id="events" class="muted">Loading…</div></section>
+<footer>Safety: this local dashboard cannot generate videos, spend credits, upload, schedule or publish to YouTube, or reply to comments. Those actions remain separate and require explicit approval.</footer>
+</main>
+<script>
+const el=(id)=>document.getElementById(id);
+async function refresh(){const r=await fetch('/api/dashboard');if(!r.ok)throw new Error('Could not load dashboard');const d=await r.json();const c=d.counts;
+el('metrics').innerHTML=[
+['Episodes',c.episodes],['Content pieces',c.content_items],['Planned shots',c.shots],
+['Approvals',c.approvals],['Generation records',c.generations],['Imported footage',c.footage_assets]
+].map(([k,v])=>'<div class="card"><div class="muted">'+k+'</div><div class="metric">'+v+'</div></div>').join('');
+const b=d.latest_budget; if(b){el('metrics').innerHTML+='<div class="card" style="grid-column:1/-1"><div class="muted">Latest manually verified Kling balance</div><div class="metric">'+b.credits_granted+' credits</div><div class="muted">'+b.month+' · expires '+(b.credits_expire_on||'not recorded')+' · reserve '+b.reserve_percent+'%</div></div>'}
+el('events').innerHTML=d.recent_events.length?d.recent_events.map(e=>'<div class="event"><strong>'+safe(e.event_type)+' · '+safe(e.entity_key)+'</strong><small>'+safe(e.created_at)+'</small></div>').join(''):'<div class="empty">No activity yet. Create your first release plan to get started.</div>';
+}
+function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function submitForm(form,url,notice,transform){const btn=form.querySelector('button');btn.disabled=true;el(notice).textContent='Saving…';try{const data=transform(new FormData(form));const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw new Error(result.error||'Request failed');el(notice).textContent='Saved successfully.';form.reset();await refresh()}catch(e){el(notice).textContent=e.message}finally{btn.disabled=false}}
+el('releaseForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/releases','releaseNotice',f=>({episode_key:f.get('episode_key'),title:f.get('title'),week_start:f.get('week_start'),short_titles:f.get('short_titles').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),compilation_title:f.get('compilation_title')||null}))});
+el('budgetForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/budget','budgetNotice',f=>({month:f.get('month'),credits_granted:Number(f.get('credits_granted')),credits_expire_on:f.get('credits_expire_on')||null,reserve_percent:Number(f.get('reserve_percent')),verified:f.get('verified')==='on'}))});
+refresh().catch(e=>{el('metrics').textContent=e.message});
+</script></body></html>"""
+
+
+def build_dashboard_payload(store: ProductionStore) -> dict[str, Any]:
+    return store.dashboard_snapshot()
+
+
+class DashboardHandler(BaseHTTPRequestHandler):
+    """HTTP handler factory configured with an injected local production store."""
+
+    store: ProductionStore
+
+    def _send(self, status: int, payload: Any, content_type: str = "application/json; charset=utf-8") -> None:
+        body = payload.encode("utf-8") if isinstance(payload, str) else json.dumps(
+            payload, ensure_ascii=False
+        ).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self) -> None:
+        path = urlparse(self.path).path
+        if path == "/":
+            self._send(200, DASHBOARD_HTML, "text/html; charset=utf-8")
+        elif path == "/api/health":
+            self._send(200, {"status": "ok", "mode": "local-read-plan-only"})
+        elif path == "/api/dashboard":
+            self._send(200, build_dashboard_payload(self.store))
+        else:
+            self._send(404, {"error": "Not found"})
+
+    def do_POST(self) -> None:
+        path = urlparse(self.path).path
+        if path not in {"/api/releases", "/api/budget"}:
+            self._send(404, {"error": "Not found"})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length < 2 or length > 64_000:
+                raise ValueError("Request body must be between 2 and 64000 bytes.")
+            data = json.loads(self.rfile.read(length))
+            if not isinstance(data, dict):
+                raise ValueError("JSON body must be an object.")
+            if path == "/api/releases":
+                release = ReleaseWorkflow(self.store).create_week(
+                    episode_key=str(data.get("episode_key", "")),
+                    title=str(data.get("title", "")),
+                    week_start=date.fromisoformat(str(data.get("week_start", ""))),
+                    short_titles=data.get("short_titles", []),
+                    compilation_title=data.get("compilation_title"),
+                )
+                self._send(201, {"release": release.to_dict()})
+            else:
+                if data.get("verified") is not True:
+                    raise ValueError("Confirm that you checked the live provider balance.")
+                budget_id = self.store.record_budget(
+                    str(data.get("month", "")), int(data.get("credits_granted", -1)),
+                    credits_expire_on=data.get("credits_expire_on") or None,
+                    reserve_percent=float(data.get("reserve_percent", 15)),
+                    verified=True, notes="Entered manually in local dashboard",
+                )
+                self._send(201, {"budget_id": budget_id})
+        except (ValueError, TypeError, KeyError) as exc:
+            self._send(400, {"error": str(exc)})
+        except Exception as exc:
+            self._send(500, {"error": f"Unable to save record: {exc}"})
+
+    def log_message(self, format: str, *args: Any) -> None:
+        # Keep local console output concise and avoid logging request payloads.
+        print(f"[AI Director dashboard] {self.address_string()} {format % args}")
+
+
+def create_handler(store: ProductionStore) -> type[DashboardHandler]:
+    return type("ConfiguredDashboardHandler", (DashboardHandler,), {"store": store})
+
+
+def run_dashboard(
+    database: str | Path = "data/production.db", host: str = "127.0.0.1", port: int = 8765
+) -> None:
+    if host not in {"127.0.0.1", "localhost", "::1"}:
+        raise ValueError("Dashboard is local-only and must bind to loopback.")
+    store = ProductionStore(database)
+    server = ThreadingHTTPServer((host, port), create_handler(store))
+    print(f"AI Director dashboard: http://{host}:{port}")
+    print("Local-only mode. Press Ctrl+C to stop.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopping dashboard…")
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    run_dashboard()
