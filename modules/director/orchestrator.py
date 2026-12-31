@@ -158,7 +158,8 @@ class AutonomousProductionOrchestrator:
         if self.visual_engine is not None:
             try:
                 visual_report = self.visual_engine.produce(
-                    episode, blueprint, output_directory=self.visual_output_directory
+                    episode, blueprint, output_directory=self.visual_output_directory,
+                    screenplay=screenplay, direction=direction,
                 )
                 visual_status = "completed" if visual_report.success else "partial"
                 stages.append(StageResult(

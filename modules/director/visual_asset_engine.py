@@ -10,6 +10,8 @@ from modules.director.asset_manager import AssetProductionManager
 from modules.director.character_profiles import load_character_profile
 from modules.director.models import EpisodePitch
 from modules.director.production_blueprint import ProductionBlueprint
+from modules.director.scene_direction import DirectionPlan
+from modules.director.screenplay import Screenplay
 from modules.visual_engine.svg_provider import ProceduralSVGProvider
 
 
@@ -53,6 +55,8 @@ class VisualAssetEngine:
         blueprint: ProductionBlueprint,
         *,
         output_directory: str | Path = "output/assets/visuals",
+        screenplay: Screenplay | None = None,
+        direction: DirectionPlan | None = None,
     ) -> VisualProductionReport:
         if blueprint.episode_id != episode.episode_id:
             raise ValueError("Blueprint belongs to a different episode.")
@@ -63,6 +67,8 @@ class VisualAssetEngine:
         skipped: list[str] = []
         failed: dict[str, str] = {}
         prompt_briefs: list[dict[str, object]] = []
+        screenplay_scenes = {scene.number: scene for scene in screenplay.scenes} if screenplay else {}
+        directed_scenes = {scene.scene_number: scene for scene in direction.scenes} if direction else {}
 
         for requirement in blueprint.asset_requirements:
             if requirement.asset_type not in {"environment_visual", "character_visual"}:
@@ -71,20 +77,63 @@ class VisualAssetEngine:
             try:
                 if requirement.asset_type == "environment_visual":
                     svg = self.provider.create_environment(episode.title, requirement.description)
+                    scene_match = re.search(r"scene-(\d+)-environment", requirement.asset_key)
+                    scene_number = int(scene_match.group(1)) if scene_match else None
+                    scripted = screenplay_scenes.get(scene_number)
+                    directed = directed_scenes.get(scene_number)
+                    scene_context = {
+                        "scene_number": scene_number,
+                        "screenplay_heading": scripted.heading if scripted else requirement.description,
+                        "visual_action": scripted.visual_action if scripted else "",
+                        "emotional_beat": scripted.emotional_beat if scripted else "",
+                        "screenplay_camera_direction": scripted.camera_direction if scripted else "",
+                        "director_location": directed.location if directed else "",
+                        "lighting": directed.lighting if directed else "",
+                        "atmosphere": directed.atmosphere if directed else "",
+                        "shots": [
+                            {
+                                "shot_type": shot.shot_type, "framing": shot.framing,
+                                "camera_movement": shot.camera_movement, "subject": shot.subject,
+                                "purpose": shot.purpose, "duration_seconds": shot.duration_seconds,
+                            }
+                            for shot in (directed.shots if directed else [])
+                        ],
+                    }
+                    prompt_parts = [
+                        "Create an original cinematic 3D anime horror environment in vertical 9:16.",
+                        "Build a coherent, physically plausible location with layered foreground, midground and background, tactile materials, motivated practical lighting, atmospheric depth and a clear visual focal point.",
+                        f"Episode: {episode.title}.",
+                        f"Scene heading: {scene_context['screenplay_heading']}.",
+                    ]
+                    for label, value in (
+                        ("Location", scene_context["director_location"]),
+                        ("Action", scene_context["visual_action"]),
+                        ("Emotional beat", scene_context["emotional_beat"]),
+                        ("Lighting", scene_context["lighting"]),
+                        ("Atmosphere", scene_context["atmosphere"]),
+                        ("Camera direction", scene_context["screenplay_camera_direction"]),
+                    ):
+                        if value:
+                            prompt_parts.append(f"{label}: {value}.")
+                    if scene_context["shots"]:
+                        prompt_parts.append("Shot composition guidance: " + "; ".join(
+                            f"{shot['shot_type']} shot, {shot['framing']} framing, "
+                            f"{shot['camera_movement']}; subject {shot['subject']}; purpose {shot['purpose']}"
+                            for shot in scene_context["shots"]
+                        ) + ".")
+                    prompt_parts.append(
+                        "Maintain spatial continuity with other scenes at the same location. "
+                        "No characters unless explicitly requested; no lettering or subtitles."
+                    )
                     prompt_briefs.append({
                         "asset_key": requirement.asset_key,
                         "asset_type": requirement.asset_type,
                         "status": "prompt_ready",
                         "style": "cinematic 3D anime horror; detailed grounded Tamil environment",
                         "aspect_ratio": "9:16",
-                        "prompt": (
-                            "Create an original cinematic 3D anime horror environment in vertical 9:16. "
-                            "Use believable Tamil regional architecture, culturally grounded materials, "
-                            "layered cinematic composition, atmospheric practical lighting, natural "
-                            "textures and suspenseful but readable staging. Scene direction: "
-                            + requirement.description
-                        ),
-                        "negative_prompt": "flat vector art, geometric placeholder shapes, text, watermark, copied film locations or franchise imagery",
+                        "scene_context": scene_context,
+                        "prompt": " ".join(prompt_parts),
+                        "negative_prompt": "flat vector art, geometric placeholder shapes, random cultural props without screenplay justification, inconsistent architecture, text, subtitles, watermark, copied film locations or franchise imagery",
                         "reference_images": [],
                         "human_review_required": True,
                     })

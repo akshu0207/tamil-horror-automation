@@ -120,3 +120,42 @@ def test_aathirai_visual_brief_uses_committed_canonical_reference(tmp_path):
     assert character["status"] == "prompt_ready"
     assert character["reference_images"] == ["assets/characters/aathirai/reference-sheet.jpg"]
     assert "22-year-old Tamil young woman" in character["prompt"]
+
+
+
+def test_environment_brief_uses_screenplay_and_director_context(tmp_path):
+    from modules.director.scene_direction import DirectionPlan, SceneDirection, ShotPlan
+    from modules.director.screenplay import Screenplay, ScreenplayScene
+
+    episode = sample_episode()
+    blueprint = sample_blueprint(episode)
+    screenplay = Screenplay(
+        episode_id=episode.episode_id, title=episode.title, genre="mystery",
+        language="Tamil", hook="A door opens by itself.", ending="A whisper answers.",
+        scenes=[ScreenplayScene(
+            1, "INT. OLD HOUSE - NIGHT",
+            "Dust moves across a locked teak door as moonlight enters through a broken window.",
+            "Unease turns into sudden fear.", "Slow dolly toward the door, then hold.",
+        )],
+    )
+    direction = DirectionPlan(
+        screenplay_id=screenplay.screenplay_id, episode_id=episode.episode_id,
+        scenes=[SceneDirection(
+            1, "An old Tamil tiled-roof house with a narrow central corridor",
+            "Cold moonlight through wooden shutters; one weak warm oil lamp",
+            "Still air, drifting dust, deep shadows",
+            [ShotPlan(1, "establishing", "vertical wide", "slow dolly", "locked teak door",
+                      "Reveal corridor depth and the door as focal point", 4.0)],
+        )],
+    )
+    VisualAssetEngine().produce(
+        episode, blueprint, output_directory=tmp_path / "visuals",
+        screenplay=screenplay, direction=direction,
+    )
+    import json
+    brief = json.loads((tmp_path / "visuals" / "visual-production-brief.json").read_text(encoding="utf-8"))
+    environment = next(item for item in brief["assets"] if item["asset_type"] == "environment_visual")
+    assert "old Tamil tiled-roof house" in environment["prompt"]
+    assert "Cold moonlight" in environment["prompt"]
+    assert "Dust moves across a locked teak door" in environment["prompt"]
+    assert environment["scene_context"]["shots"][0]["camera_movement"] == "slow dolly"
