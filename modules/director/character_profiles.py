@@ -22,6 +22,7 @@ class CharacterProfile:
     romanized_name: str
     nickname: str
     nickname_romanized: str
+    nickname_origin: str
     age: int
     language: dict[str, Any]
     personality: dict[str, Any]
@@ -54,7 +55,7 @@ class CharacterProfile:
             backstory=(
                 f"Recurring character {self.romanized_name}, affectionately called "
                 f"{self.nickname} ({self.nickname_romanized}). "
-                f"Nickname origin: {self.personality.get('nickname_origin', 'Not specified')}"
+                f"Nickname origin: {self.nickname_origin}"
             ),
             character_id=self.character_id,
         )
@@ -70,7 +71,7 @@ class CharacterProfile:
     def from_dict(cls, data: dict[str, Any]) -> "CharacterProfile":
         required = (
             "character_id", "canonical_name", "romanized_name", "nickname",
-            "nickname_romanized", "age", "language", "personality",
+            "nickname_romanized", "nickname_origin", "age", "personality",
             "visual_identity", "performance_rules", "story_rules",
             "visual_reference", "production_status",
         )
@@ -78,7 +79,7 @@ class CharacterProfile:
         if missing:
             raise ValueError(f"Character profile is missing fields: {', '.join(missing)}")
 
-        for key in ("character_id", "canonical_name", "romanized_name", "nickname"):
+        for key in ("character_id", "canonical_name", "romanized_name", "nickname", "nickname_origin"):
             if not isinstance(data[key], str) or not data[key].strip():
                 raise ValueError(f"Character profile field '{key}' cannot be empty.")
         if not isinstance(data["age"], int) or data["age"] < 1:
@@ -94,6 +95,7 @@ class CharacterProfile:
             romanized_name=data["romanized_name"],
             nickname=data["nickname"],
             nickname_romanized=data["nickname_romanized"],
+            nickname_origin=data["nickname_origin"],
             age=data["age"],
             language=data["language"],
             personality=data["personality"],
