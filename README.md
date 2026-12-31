@@ -234,3 +234,34 @@ This layer prepares and checks prompts; it does not generate or inspect images, 
 prompt checks cannot guarantee that a third-party image/video model follows every
 identity constraint. The selected conversational visual reference is still not stored
 in the repository, so the profile's reference-image status remains descriptive only.
+
+
+## Manual Kling shot-package export
+
+The Director can export a provider-neutral character reference brief and shot prompts
+for manual use in Kling. This is a preparation/export step only: it does not connect
+to Kling, submit generations, download outputs, or spend credits. Add the approved
+original character reference image in Kling yourself; the repository currently records
+that image as pending.
+
+Copy the example shot list and edit the scene descriptions:
+
+```powershell
+Copy-Item config/kling_shots.example.json config/my_episode_shots.json
+```
+
+Export a 5-second-per-shot draft package:
+
+```powershell
+python -m modules.director.kling_package `
+  --character aathirai `
+  --episode-id pilot-001 `
+  --scenes config/my_episode_shots.json `
+  --duration 5 `
+  --output output/kling/pilot-001.json
+```
+
+The JSON contains the character identity brief, a prompt and negative prompt for each
+shot, and suggested vertical draft settings. Settings are suggestions, not a guarantee
+of current Kling account options or credit costs. Check the live interface before
+generating and review commercial-use terms before monetised publication.
