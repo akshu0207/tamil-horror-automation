@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-from modules.director.rights_gate import validate_production_assets
+from modules.director.rights_gate import expand_source_policies, validate_production_assets
 from modules.director.screenplay import Screenplay
 from modules.production_manager.clip_ingest import import_kling_clips
 from modules.production_manager.episode_packager import create_episode_release_files
@@ -24,19 +24,35 @@ def next_monday(today: date | None = None) -> date:
     return current + timedelta(days=(7 - current.weekday()) % 7 or 7)
 
 
-def _write_rights_template(
-    destination: Path, required_paths: list[Path]
-) -> Path:
-    assets = []
+def _required_render_assets(
+    clip_manifest: dict[str, Any],
+    voice_manifest: dict[str, Any],
+    video_plan: dict[str, Any],
+    output_directory: Path,
+) -> list[dict[str, str]]:
+    assets: list[dict[str, str]] = []
+    for item in clip_manifest.get("clips", []):
+        assets.append({"path": str(Path(item["path"]).expanduser().resolve()), "media_type": "video", "source_id": "kling_manual"})
+    audio_paths = [voice_manifest["audio_path"]]
+    audio_paths.extend(item["audio_path"] for item in voice_manifest.get("scene_audio", []))
+    for short in video_plan.get("short_video_plan", []):
+        if len(short["scene_numbers"]) > 1:
+            audio_paths.append(str(output_directory / f"{short['content_key']}-voice.mp3"))
     seen: set[str] = set()
-    for path in required_paths:
-        resolved = str(path.expanduser().resolve())
-        if resolved in seen:
-            continue
-        seen.add(resolved)
-        assets.append({
-            "path": resolved,
-            "media_type": "video" if path.suffix.casefold() in {".mp4", ".mov", ".mkv", ".webm"} else "audio",
+    for value in audio_paths:
+        path = Path(value).expanduser().resolve()
+        key = str(path)
+        if key not in seen:
+            seen.add(key)
+            assets.append({"path": key, "media_type": "audio", "source_id": "edge_tts"})
+    return assets
+
+
+def _write_rights_template(destination: Path, source_assets: list[dict[str, str]]) -> Path:
+    sources: dict[str, dict[str, Any]] = {}
+    for asset in source_assets:
+        sources.setdefault(asset["source_id"], {
+            "reviewed_for_monetized_youtube": False,
             "rights_basis": "",
             "creator": "",
             "creation_method": "",
@@ -45,34 +61,12 @@ def _write_rights_template(
             "evidence_ref": "",
             "public_domain_basis": "",
             "jurisdiction": "",
-            "note": "Fill only the rights basis and evidence that are factually correct for this exact asset.",
+            "attribution": "",
+            "note": "Review the current provider terms and enter only claims supported by evidence. This declaration is not independent legal verification.",
         })
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(
-        json.dumps({"assets": assets}, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    destination.write_text(json.dumps({"sources": sources}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return destination
-
-
-def _required_render_assets(
-    clip_manifest: dict[str, Any],
-    voice_manifest: dict[str, Any],
-    video_plan: dict[str, Any],
-    output_directory: Path,
-) -> list[Path]:
-    paths = [Path(item["path"]).expanduser() for item in clip_manifest.get("clips", [])]
-    paths.append(Path(voice_manifest["audio_path"]).expanduser())
-    scene_audio = {
-        int(item["scene_number"]): Path(item["audio_path"]).expanduser()
-        for item in voice_manifest.get("scene_audio", [])
-    }
-    paths.extend(scene_audio.values())
-    for short in video_plan.get("short_video_plan", []):
-        numbers = [int(value) for value in short["scene_numbers"]]
-        if len(numbers) > 1:
-            paths.append(output_directory / f"{short['content_key']}-voice.mp3")
-    return paths
 
 
 def complete_episode(
@@ -123,19 +117,11 @@ def complete_episode(
         cached = json.loads(voice_manifest_path.read_text(encoding="utf-8-sig"))
         cached_paths = [Path(cached.get("audio_path", "")), Path(cached.get("subtitle_path", ""))]
         cached_paths.extend(Path(item.get("audio_path", "")) for item in cached.get("scene_audio", []))
-        reusable = (
-            cached.get("episode_id") == screenplay.episode_id
-            and all(str(path) and path.is_file() for path in cached_paths)
-        )
+        reusable = cached.get("episode_id") == screenplay.episode_id and all(path.is_file() for path in cached_paths)
     else:
         reusable = False
     if reusable:
-        audio_result = {
-            "audio_path": Path(cached["audio_path"]),
-            "subtitle_path": Path(cached["subtitle_path"]),
-            "manifest_path": voice_manifest_path,
-            "reused": True,
-        }
+        audio_result = {"audio_path": Path(cached["audio_path"]), "subtitle_path": Path(cached["subtitle_path"]), "manifest_path": voice_manifest_path, "reused": True}
     else:
         audio_result = generate_screenplay_audio_sync(screenplay, audio_directory)
         audio_result["reused"] = False
@@ -148,38 +134,38 @@ def complete_episode(
     clip_manifest = json.loads(clip_manifest_path.read_text(encoding="utf-8-sig"))
     voice_manifest = json.loads(Path(audio_result["manifest_path"]).read_text(encoding="utf-8-sig"))
     render_directory = root / "videos" / "weekly"
-    required_paths = _required_render_assets(
-        clip_manifest, voice_manifest, video_plan, render_directory
-    )
+    source_assets = _required_render_assets(clip_manifest, voice_manifest, video_plan, render_directory)
     rights_path = Path(rights_file).expanduser()
     template_path = root / "production" / f"{screenplay.episode_id}-rights-template.json"
     if not rights_path.is_file():
-        _write_rights_template(template_path, required_paths)
+        _write_rights_template(template_path, source_assets)
         return {
-            "status": "awaiting_rights_metadata",
+            "status": "awaiting_source_policy",
             "episode_id": screenplay.episode_id,
             "clip_manifest": str(clip_manifest_path.resolve()),
             "voice_manifest": str(Path(audio_result["manifest_path"]).resolve()),
             "rights_template": str(template_path.resolve()),
-            "next_action": "Complete the rights records truthfully, save the file at the --rights-file path, and rerun this command. Rendering remains blocked until every imported clip and audio derivative has a valid record.",
+            "next_action": "Review each source's current terms once, fill the source policy truthfully, save it at --rights-file, and rerun. Rendering remains blocked until policies are reviewed.",
         }
 
     rights_data = json.loads(rights_path.read_text(encoding="utf-8-sig"))
-    records = rights_data.get("assets") if isinstance(rights_data, dict) else rights_data
+    policies = rights_data.get("sources") if isinstance(rights_data, dict) else None
     try:
-        validate_production_assets(records, required_paths, base=Path.cwd())
+        records = expand_source_policies(source_assets, policies)
+        resolved_records = validate_production_assets(records, [Path(item["path"]) for item in source_assets], base=Path.cwd())
     except (TypeError, ValueError) as exc:
-        _write_rights_template(template_path, required_paths)
+        _write_rights_template(template_path, source_assets)
         return {
-            "status": "blocked_by_rights_metadata",
+            "status": "blocked_by_source_policy",
             "episode_id": screenplay.episode_id,
             "error": str(exc),
             "rights_template": str(template_path.resolve()),
-            "next_action": "Correct the rights records for every path in the generated template, then rerun this command.",
+            "next_action": "Correct the reusable source policies using truthful, current evidence, then rerun.",
         }
 
     resolved_rights_path = root / "production" / (screenplay.episode_id + "-resolved-rights.json")
-    resolved_rights_path.write_text(json.dumps({"assets": records}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    resolved_rights_path.parent.mkdir(parents=True, exist_ok=True)
+    resolved_rights_path.write_text(json.dumps({"assets": resolved_records}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     render_report = render_weekly_release(
         release_files["video_plan"], clip_manifest_path,
         audio_result["manifest_path"], resolved_rights_path, render_directory,
@@ -221,13 +207,11 @@ def complete_episode(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Finish an episode after Kling downloads: Tamil audio, Shorts, compilation and final review."
-    )
+    parser = argparse.ArgumentParser(description="Finish an episode after Kling downloads: Tamil audio, Shorts, compilation and final review.")
     parser.add_argument("--artifact", required=True, help="Director production artifact JSON")
     parser.add_argument("--package", required=True, help="Kling shot package JSON")
     parser.add_argument("--inbox", default="input/kling")
-    parser.add_argument("--rights-file", required=True, help="Completed rights/provenance JSON for all imported clips and generated audio")
+    parser.add_argument("--rights-file", required=True, help="Reusable source rights policies JSON")
     parser.add_argument("--week-start", help="Optional Monday date YYYY-MM-DD; defaults to next Monday")
     parser.add_argument("--series-name", default="Tamil Horror Series")
     parser.add_argument("--database", default="data/production.db")
