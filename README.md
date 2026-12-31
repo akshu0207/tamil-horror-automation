@@ -35,7 +35,7 @@ and memory are built around them.
 - Generate original, lightweight 2D SVG environment and character concept assets locally from the episode and character descriptions, then register their declared provenance automatically.
 - Create lightweight animated SVG character assets with procedural idle breathing/bobbing, waving, and selectable facial expressions, with optional provenance registration.
 - Export deterministic, numbered static SVG frame sequences from those motion presets.
-- Optionally rasterise SVG frames to PNG and assemble silent H.264 MP4 character clips with FFmpeg through a lazy-loaded CairoSVG adapter; the extra rasteriser is not installed by default.
+- Optionally rasterise transparent SVG character frames to PNG and composite them over procedural environment artwork, producing silent H.264 MP4 scene clips with FFmpeg through a lazy-loaded CairoSVG adapter; the extra rasteriser is not installed by default.
 - Coordinate concept, screenplay, narrative review, scene direction, blueprint creation, optional local visual asset production, and final asset-readiness auditing through one fail-closed production orchestrator.
 - Run automated tests with pytest.
 
@@ -86,7 +86,7 @@ The Director implementation lives in `modules/director/`:
 - `asset_manager.py` — local SQLite asset registry, file checks, reuse lookup, rejection tracking, and blueprint readiness audit.
 - `visual_asset_engine.py` and `visual_engine/svg_provider.py` — dependency-free procedural SVG concept-art generation for environments and character portraits, with automatic local asset registration.
 - `animation_engine.py` — creates animated SVG character assets and deterministic static frame sequences.
-- `video_engine/animation_video.py` — optional SVG-to-PNG rasterisation and FFmpeg MP4 clip rendering; install `requirements-animation.txt` only when needed.
+- `video_engine/animation_video.py` — optional SVG-to-PNG rasterisation, standalone character MP4 rendering, and transparent character-over-background scene compositing; install `requirements-animation.txt` only when needed.
 - `orchestrator.py` — end-to-end planning and optional visual-production coordination, stage reports, and explicit production stop/wait statuses.
 - `cli.py` — Director command-line entry point.
 - `tests/` — automated tests for Director, provider adapters, and screenplay structure.
