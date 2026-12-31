@@ -52,3 +52,12 @@ def test_weekly_release_rejects_invalid_shot_estimate(tmp_path):
             short_titles=["One", "Two", "Three", "Four", "Five"],
             shot_estimates=[("shot-x", "Invalid credit cost", -1)],
         )
+
+
+def test_weekly_release_requires_monday_start(tmp_path):
+    workflow = ReleaseWorkflow(ProductionStore(tmp_path / "not-monday.db"))
+    with pytest.raises(ValueError, match="Monday"):
+        workflow.create_week(
+            episode_key="week-not-monday", title="Wrong day", week_start=date(2027, 1, 5),
+            short_titles=["One", "Two", "Three", "Four", "Five"],
+        )
