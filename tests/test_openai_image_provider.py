@@ -114,3 +114,17 @@ def test_invalid_image_payload_is_rejected(tmp_path):
     ):
         with pytest.raises(RuntimeError, match="invalid base64"):
             provider.generate(make_request(tmp_path))
+
+def test_process_request_cap_blocks_extra_paid_requests(tmp_path):
+    provider = OpenAIImageProvider(
+        api_key="secret", allow_paid_usage=True, max_requests_per_process=1,
+    )
+    with patch(
+        "modules.director.openai_image_provider.urlopen",
+        return_value=fake_response({"data": [{"b64_json": PNG_B64}]}),
+    ) as mocked:
+        provider.generate(make_request(tmp_path))
+        with pytest.raises(RuntimeError, match="request limit reached"):
+            provider.generate(make_request(tmp_path / "second"))
+
+    assert mocked.call_count == 1
