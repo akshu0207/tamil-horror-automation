@@ -135,3 +135,26 @@ python -m pytest -q
 ```
 
 The test suite covers offline planning, provider contracts and production workflows. A green test suite does not prove that OpenAI API access/credits, Edge TTS network access, Kling website generation, or a real-world monetized-use license is available; those are environment/provider checks.
+
+## Optional local AI vision inspection
+
+A semantic visual reviewer is available through Ollama for machines with a locally installed multimodal vision model (for example, a compatible LLaVA model). It can compare a rendered frame with a supplied character reference and return explicit identity, style, and single-braid judgments. It is opt-in and makes no hosted API calls.
+
+Install/start Ollama separately, pull a vision-capable model supported by your Ollama version, then call `OllamaVisionInspector` from Python. The default model name is `llava:7b`; override it with `OLLAMA_VISION_MODEL` and the local server with `OLLAMA_BASE_URL`. The model must support image inputs to Ollama's `/api/chat` endpoint.
+
+```python
+from modules.director.ollama_vision_inspector import OllamaVisionInspector
+
+reviewer = OllamaVisionInspector()
+report = reviewer.inspect_directory(
+    "input/kling",
+    expected_identity=(
+        "Aathirai: preserve the benchmark face and proportions; "
+        "exactly one single long black braid, never twin braids."
+    ),
+    reference_image="assets/characters/aathirai/reference-sheet.jpg",
+)
+print(report.to_dict())
+```
+
+This stage is optional because local vision models require additional disk/RAM/VRAM and model downloads. It is not enabled automatically, does not generate video, and does not replace final creator review. Uncertain or failed checks are flagged rather than treated as passes. The existing deterministic QC remains available without Ollama.
