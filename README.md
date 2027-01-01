@@ -40,6 +40,18 @@ py -3.12 -m venv .venv
 python -m pip install -r requirements-dev.txt
 ```
 
+Google Flow command export uses the optional third-party `gflow-cli` package. It is not an official Google API client and may stop working if Flow changes its website. Install and authenticate it separately:
+
+```powershell
+python -m pip install gflow-cli
+$env:TAMIL_HORROR_FLOW_PROFILE = "flow-test"
+gflow auth login --profile flow-test --browser internal
+gflow auth status --profile flow-test
+gflow credits user --profile flow-test
+```
+
+The credit check is read-only. The Director only exports commands; each generation must be started separately and has a `--max-credits` pre-submit cap.
+
 The deterministic offline provider is available for development and tests:
 
 ```powershell
