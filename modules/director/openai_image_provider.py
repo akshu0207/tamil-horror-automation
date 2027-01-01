@@ -33,6 +33,7 @@ class OpenAIImageProvider:
         allow_paid_usage: bool | None = None,
         timeout_seconds: int = 180,
         max_reference_images: int = 4,
+        max_requests_per_process: int | None = None,
         image_size: str = "1024x1536",
     ) -> None:
         self.api_key = api_key if api_key is not None else os.getenv("OPENAI_API_KEY", "")
@@ -43,11 +44,18 @@ class OpenAIImageProvider:
         )
         self.timeout_seconds = timeout_seconds
         self.max_reference_images = max_reference_images
+        self.max_requests_per_process = (
+            max_requests_per_process if max_requests_per_process is not None
+            else int(os.getenv("OPENAI_IMAGE_MAX_REQUESTS_PER_RUN", "3"))
+        )
+        self._requests_sent = 0
         self.image_size = image_size
         if self.timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be greater than zero.")
         if self.max_reference_images < 0:
             raise ValueError("max_reference_images cannot be negative.")
+        if self.max_requests_per_process <= 0:
+            raise ValueError("max_requests_per_process must be greater than zero.")
         if self.image_size not in {"1024x1536", "1536x1024", "1024x1024"}:
             raise ValueError("Unsupported image_size. Use a supported portrait, landscape, or square size.")
 
@@ -100,6 +108,12 @@ class OpenAIImageProvider:
             )
         if not self.api_key.strip():
             raise RuntimeError("OPENAI_API_KEY is not configured.")
+        if self._requests_sent >= self.max_requests_per_process:
+            raise RuntimeError(
+                "OpenAI image request limit reached for this process "
+                f"({self.max_requests_per_process}). Raise OPENAI_IMAGE_MAX_REQUESTS_PER_RUN "
+                "only after reviewing the image-generation budget."
+            )
         if len(request.reference_images) > self.max_reference_images:
             raise ValueError(
                 f"Request has {len(request.reference_images)} reference images; "
@@ -140,6 +154,8 @@ class OpenAIImageProvider:
             },
             method="POST",
         )
+        # Count before the network call: a timeout may still have been billed upstream.
+        self._requests_sent += 1
         response = self._post(http_request)
         items = response.get("data")
         if not isinstance(items, list) or not items or not isinstance(items[0], dict):
