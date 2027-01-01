@@ -335,23 +335,12 @@ class AutonomousProductionOrchestrator:
                 if scene.transition_out:
                     description_parts.append(f"Transition: {scene.transition_out}.")
                 shot_description = " ".join(description_parts)
-                # The canonical identity lock is added at the last responsible
-                # moment so every exported shot carries the same character anchors.
-                from modules.director.character_consistency import CharacterConsistencyEngine
-                consistency_engine = CharacterConsistencyEngine()
-                identity_prompts = [
-                    consistency_engine.build_shot_prompt(
-                        character_profiles[character_id],
-                        shot_description,
-                        episode_id=run.blueprint.episode_id,
-                    )
-                    for character_id in scene_character_ids
-                    if character_id in character_profiles
-                ]
-                final_shot_prompt = " ".join(identity_prompts) if identity_prompts else shot_description
+                # Pass only the authored shot description here. The animation
+                # provider's package builder adds the canonical character identity
+                # lock exactly once; embedding it here would duplicate the full bible.
                 scenes.append({
                     "shot_id": f"scene-{scene.scene_number:03d}-shot-{shot.shot_number:03d}",
-                    "description": final_shot_prompt,
+                    "description": shot_description,
                     "motion_direction": (
                         f"{shot.camera_movement}. Preserve the planned {shot.framing} framing; "
                         "natural, restrained cinematic movement."
