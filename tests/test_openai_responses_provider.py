@@ -34,11 +34,11 @@ def response_for(data):
 
 
 def make_provider(tmp_path, **kwargs):
+    kwargs.setdefault("allow_paid_usage", True)
     return OpenAIResponsesCreativeProvider(
         api_key="test-key", model="gpt-6.2-sol",
         base_url="https://example.test/v1",
         usage_budget=UsageBudget(tmp_path / "usage.sqlite3", monthly_budget_usd=5.0),
-        allow_paid_usage=True,
         **kwargs,
     )
 
@@ -154,7 +154,7 @@ def test_openai_responses_provider_blocks_paid_calls_without_explicit_opt_in(tmp
 
 def test_openai_responses_provider_blocks_unknown_unpriced_model_before_network(tmp_path):
     provider = OpenAIResponsesCreativeProvider(
-        api_key="test-key", model="unverified-model",
+        api_key="test-key", model="unverified-model", allow_paid_usage=True,
         usage_budget=UsageBudget(tmp_path / "usage.sqlite3"),
     )
     with patch("modules.director.openai_responses_provider.urlopen") as mocked:
