@@ -102,6 +102,7 @@ class VisualImageGenerationPipeline:
         failed: list[ImageJobOutcome] = []
         skipped: list[ImageJobOutcome] = []
 
+        seen_asset_ids: set[str] = set()
         for item in assets:
             if not isinstance(item, dict):
                 failed.append(ImageJobOutcome("unknown", "failed", message="Asset brief entry must be an object."))
@@ -110,6 +111,10 @@ class VisualImageGenerationPipeline:
             if not asset_id:
                 failed.append(ImageJobOutcome("unknown", "failed", message="Asset brief is missing asset_key."))
                 continue
+            if asset_id in seen_asset_ids:
+                failed.append(ImageJobOutcome(asset_id, "failed", message="Duplicate asset_key in visual production brief."))
+                continue
+            seen_asset_ids.add(asset_id)
             if item.get("asset_type") not in {"environment_visual", "character_visual"}:
                 skipped.append(ImageJobOutcome(asset_id, "skipped", message="Unsupported visual asset type."))
                 continue
@@ -158,8 +163,12 @@ class VisualImageGenerationPipeline:
                 completed.append(ImageJobOutcome(
                     asset_id, "completed", str(actual), self.provider_id, result.message,
                 ))
-            except (OSError, TypeError, ValueError, KeyError) as exc:
-                failed.append(ImageJobOutcome(asset_id, "failed", provider=self.provider_id, message=str(exc)))
+            except Exception as exc:
+                # A single provider failure must not abort the remaining visual jobs.
+                failed.append(ImageJobOutcome(
+                    asset_id, "failed", provider=self.provider_id,
+                    message=f"{type(exc).__name__}: {exc}",
+                ))
 
         manifest = {
             "episode_id": data.get("episode_id"),
