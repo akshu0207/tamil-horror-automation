@@ -12,6 +12,10 @@ A Tamil-first autonomous horror production toolkit. The Director plans original 
 - YouTube upload is not automatic. The final MP4 review and explicit publishing approval remain the only creator checkpoint.
 - No paid provider or credit spend is triggered implicitly.
 
+## Aathirai visual benchmark
+
+The first creator-selected Google Flow clip is the preferred style/performance benchmark for Aathirai. See [`assets/characters/aathirai/VIDEO_BENCHMARK.md`](assets/characters/aathirai/VIDEO_BENCHMARK.md) and the canonical character profile at `config/characters/aathirai.json`. The MP4 belongs at `assets/characters/aathirai/visual-benchmark-first-flow.mp4`; it must be copied there locally after downloading the original clip.
+
 ## Setup
 
 Use Python 3.11+ (CI currently verifies Python 3.12).
