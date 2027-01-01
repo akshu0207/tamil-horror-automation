@@ -189,3 +189,61 @@ def test_provider_exception_is_recorded_and_remaining_jobs_continue(tmp_path):
     assert all("simulated provider outage" in item.message for item in report.failed)
     manifest = json.loads(Path(report.manifest_path).read_text(encoding="utf-8"))
     assert len(manifest["failed"]) == 2
+
+
+def test_new_character_image_is_persisted_as_reusable_master_reference(tmp_path):
+    brief = tmp_path / "visual-production-brief.json"
+    make_brief(brief)
+    data = json.loads(brief.read_text(encoding="utf-8"))
+    character = data["assets"][1]
+    character["reference_generation_required"] = True
+    character["reference_generation_job"] = {
+        "output_path": "output/assets/character-references/new-character/master-reference.png",
+    }
+    brief.write_text(json.dumps(data), encoding="utf-8")
+    provider = FakeImageProvider()
+    registry = ImageProviderRegistry()
+    registry.register(provider)
+
+    report = VisualImageGenerationPipeline(
+        registry, "fake-image", project_root=tmp_path,
+    ).run(brief)
+
+    assert report.success
+    completed = next(
+        item for item in report.completed
+        if item.asset_id == "character-aathirai-visual"
+    )
+    reference = tmp_path / "output/assets/character-references/new-character/master-reference.png"
+    assert completed.canonical_reference_path == str(reference.resolve())
+    assert reference.read_bytes() == PNG
+    manifest = json.loads(Path(report.manifest_path).read_text(encoding="utf-8"))
+    manifest_character = next(
+        item for item in manifest["completed"]
+        if item["asset_id"] == "character-aathirai-visual"
+    )
+    assert manifest_character["canonical_reference_path"] == str(reference.resolve())
+
+
+def test_character_reference_output_cannot_escape_project_root(tmp_path):
+    brief = tmp_path / "visual-production-brief.json"
+    make_brief(brief)
+    data = json.loads(brief.read_text(encoding="utf-8"))
+    character = data["assets"][1]
+    character["reference_generation_required"] = True
+    character["reference_generation_job"] = {"output_path": "../outside/master.png"}
+    brief.write_text(json.dumps(data), encoding="utf-8")
+    provider = FakeImageProvider()
+    registry = ImageProviderRegistry()
+    registry.register(provider)
+
+    report = VisualImageGenerationPipeline(
+        registry, "fake-image", project_root=tmp_path,
+    ).run(brief)
+
+    assert not report.success
+    failure = next(
+        item for item in report.failed
+        if item.asset_id == "character-aathirai-visual"
+    )
+    assert "escapes the project root" in failure.message
