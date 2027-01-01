@@ -87,6 +87,7 @@ class OpenAIResponsesCreativeProvider:
         timeout: int = 180,
         max_output_tokens: int | None = None,
         usage_budget: UsageBudget | None = None,
+        allow_paid_usage: bool | None = None,
     ) -> None:
         self.api_key = api_key if api_key is not None else os.getenv("OPENAI_API_KEY", "")
         self.model = model or os.getenv("OPENAI_MODEL", "gpt-6.2-sol")
@@ -98,6 +99,10 @@ class OpenAIResponsesCreativeProvider:
             else os.getenv("OPENAI_MAX_OUTPUT_TOKENS", "12000")
         )
         self.usage_budget = usage_budget or UsageBudget()
+        self.allow_paid_usage = (
+            os.getenv("OPENAI_ALLOW_PAID_USAGE", "").strip().lower() == "true"
+            if allow_paid_usage is None else allow_paid_usage
+        )
         if not self.api_key:
             raise ValueError("Set OPENAI_API_KEY before using the OpenAI creative provider.")
         if not self.base_url.startswith("https://"):
@@ -108,6 +113,11 @@ class OpenAIResponsesCreativeProvider:
             raise ValueError("OPENAI_MAX_OUTPUT_TOKENS must be between 1000 and 32000.")
 
     def _generate_json(self, name: str, schema: dict, instructions: str, prompt: str) -> dict:
+        if not self.allow_paid_usage:
+            raise RuntimeError(
+                "OpenAI paid usage is disabled. Set OPENAI_ALLOW_PAID_USAGE=true "
+                "only after explicitly approving API spending."
+            )
         payload = {
             "model": self.model,
             "reasoning": {"effort": self.reasoning_effort},
