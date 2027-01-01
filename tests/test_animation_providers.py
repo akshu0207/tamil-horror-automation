@@ -4,7 +4,9 @@ import pytest
 
 from modules.director.character_profiles import load_character_profile
 from modules.video_engine.jobs import AnimationJobStore
-from modules.video_engine.providers import (\n    AnimationProviderRegistry, AnimationRequest, GoogleFlowCLIProvider, KlingManualProvider,\n)
+from modules.video_engine.providers import (
+    AnimationProviderRegistry, AnimationRequest, GoogleFlowCLIProvider, KlingManualProvider,
+)
 
 
 def make_request(tmp_path, episode_id="provider-test", filename="provider-test.json"):
