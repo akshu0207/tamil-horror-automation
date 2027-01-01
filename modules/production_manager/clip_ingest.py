@@ -24,18 +24,18 @@ def _load_package(path: str | Path) -> dict[str, Any]:
     except json.JSONDecodeError as exc:
         raise ValueError(f"animation package is not valid JSON: {package_path}") from exc
     if not isinstance(package, dict) or not isinstance(package.get("shots"), list):
-        raise ValueError("Kling package must contain a shots array.")
+        raise ValueError("animation package must contain a shots array.")
     if not package["shots"]:
-        raise ValueError("Kling package contains no shots.")
+        raise ValueError("animation package contains no shots.")
     if not package.get("episode_id"):
-        raise ValueError("Kling package must contain an episode_id.")
+        raise ValueError("animation package must contain an episode_id.")
     return package
 
 
 def _shot_id(value: Any) -> str:
     shot_id = str(value or "").strip()
     if not shot_id or not re.fullmatch(r"[A-Za-z0-9_-]+", shot_id):
-        raise ValueError(f"Unsafe or missing shot_id in Kling package: {value!r}")
+        raise ValueError(f"Unsafe or missing shot_id in animation package: {value!r}")
     return shot_id
 
 
@@ -66,7 +66,7 @@ def import_video_clips(
             raise ValueError("Every animation shot entry must be an object.")
         shot_id = _shot_id(item.get("shot_id"))
         if shot_id in shot_specs:
-            raise ValueError(f"Duplicate shot_id in Kling package: {shot_id}")
+            raise ValueError(f"Duplicate shot_id in animation package: {shot_id}")
         duration = int(item.get("duration_seconds", 0))
         if duration <= 0:
             raise ValueError(f"Shot {shot_id} has an invalid duration.")
@@ -156,5 +156,19 @@ def main() -> int:
     return 0 if result["ready_for_assembly"] else 2
 
 
-\n\ndef import_kling_clips(\n    package_path: str | Path,\n    inbox_directory: str | Path = "input/kling",\n    output_directory: str | Path = "output/assets/clips",\n    manifest_path: str | Path = "output/production/clip-manifest.json",\n) -> dict[str, Any]:\n    """Backward-compatible wrapper for historical Kling package imports."""\n    return import_video_clips(\n        package_path, inbox_directory, output_directory, manifest_path, provider="kling_manual"\n    )\n\n\nif __name__ == "__main__":
+
+
+def import_kling_clips(
+    package_path: str | Path,
+    inbox_directory: str | Path = "input/kling",
+    output_directory: str | Path = "output/assets/clips",
+    manifest_path: str | Path = "output/production/clip-manifest.json",
+) -> dict[str, Any]:
+    """Backward-compatible wrapper for historical animation package imports."""
+    return import_video_clips(
+        package_path, inbox_directory, output_directory, manifest_path, provider="kling_manual"
+    )
+
+
+if __name__ == "__main__":
     raise SystemExit(main())
