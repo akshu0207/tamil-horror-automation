@@ -59,9 +59,14 @@ def test_produces_original_svg_environment_and_character_assets(tmp_path):
     assert character_brief["reference_generation_required"] is True
     assert character_brief["human_review_required"] is False
     assert character_brief["reference_images"] == []
-    assert "generate a reusable character reference sheet" in character_brief["reference_note"].lower()
+    assert "queued" in character_brief["reference_note"].lower()
+    assert character_brief["reference_generation_job"]["status"] == "queued_pending_image_provider"
+    assert character_brief["reference_generation_job"]["output_path"].endswith("character-minni/master-reference.png")
+    assert character_brief["reference_generation_job"]["human_review_required"] is False
     assert character_brief["aspect_ratio"] == "9:16"
     assert not brief["provider_calls_made"]
+    assert brief["character_reference_jobs"]["character-minni"]["identity_anchors"]
+    assert brief["character_reference_jobs"]["character-minni"]["reuse_policy"].startswith("Generate once")
     assert (tmp_path / "visuals" / "character-profiles" / "character-minni.json").is_file()
 
 
