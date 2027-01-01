@@ -1,9 +1,12 @@
 """Small explicit registry for selecting animation providers."""
 from modules.video_engine.providers.base import AnimationProvider
+from modules.video_engine.providers.google_flow_cli import GoogleFlowCLIProvider
 from modules.video_engine.providers.kling_manual import KlingManualProvider
+
 
 class AnimationProviderRegistry:
     """Register providers explicitly; no paid provider is selected implicitly."""
+
     def __init__(self) -> None:
         self._providers: dict[str, AnimationProvider] = {}
 
@@ -25,5 +28,6 @@ class AnimationProviderRegistry:
     @classmethod
     def with_free_first_defaults(cls) -> "AnimationProviderRegistry":
         registry = cls()
+        registry.register(GoogleFlowCLIProvider())
         registry.register(KlingManualProvider())
         return registry
