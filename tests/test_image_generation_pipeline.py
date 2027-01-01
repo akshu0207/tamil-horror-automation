@@ -14,13 +14,16 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"fake-png-payload"
 class FakeImageProvider:
     provider_id = "fake-image"
 
-    def __init__(self, *, wrong_path=False, invalid_png=False):
+    def __init__(self, *, wrong_path=False, invalid_png=False, raise_error=False):
         self.requests = []
         self.wrong_path = wrong_path
         self.invalid_png = invalid_png
+        self.raise_error = raise_error
 
     def generate(self, request):
         self.requests.append(request)
+        if self.raise_error:
+            raise RuntimeError("simulated provider outage")
         target = request.output_path.with_name("wrong.png") if self.wrong_path else request.output_path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(b"not-an-image" if self.invalid_png else PNG)
@@ -133,7 +136,7 @@ def test_rejects_non_png_provider_output(tmp_path):
     assert all("not a valid PNG" in item.message for item in report.failed)
 
 
-def test_missing_reference_fails_closed_without_calling_provider(tmp_path):
+def test_missing_reference_fails_only_that_job_without_provider_call(tmp_path):
     brief = tmp_path / "visual-production-brief.json"
     make_brief(brief, reference="missing-reference.png")
     provider = FakeImageProvider()
@@ -147,3 +150,42 @@ def test_missing_reference_fails_closed_without_calling_provider(tmp_path):
     assert not report.success
     assert len(provider.requests) == 1
     assert any("does not exist" in item.message for item in report.failed)
+
+
+
+def test_duplicate_asset_keys_are_rejected_without_overwriting_first_output(tmp_path):
+    brief = tmp_path / "visual-production-brief.json"
+    make_brief(brief)
+    data = json.loads(brief.read_text(encoding="utf-8"))
+    data["assets"].append(dict(data["assets"][0]))
+    brief.write_text(json.dumps(data), encoding="utf-8")
+    provider = FakeImageProvider()
+    registry = ImageProviderRegistry()
+    registry.register(provider)
+
+    report = VisualImageGenerationPipeline(
+        registry, "fake-image", project_root=tmp_path,
+    ).run(brief)
+
+    assert len(provider.requests) == 2
+    assert len(report.completed) == 2
+    assert len(report.failed) == 1
+    assert "Duplicate asset_key" in report.failed[0].message
+
+
+def test_provider_exception_is_recorded_and_remaining_jobs_continue(tmp_path):
+    brief = tmp_path / "visual-production-brief.json"
+    make_brief(brief)
+    provider = FakeImageProvider(raise_error=True)
+    registry = ImageProviderRegistry()
+    registry.register(provider)
+
+    report = VisualImageGenerationPipeline(
+        registry, "fake-image", project_root=tmp_path,
+    ).run(brief)
+
+    assert len(provider.requests) == 2
+    assert len(report.failed) == 2
+    assert all("simulated provider outage" in item.message for item in report.failed)
+    manifest = json.loads(Path(report.manifest_path).read_text(encoding="utf-8"))
+    assert len(manifest["failed"]) == 2
