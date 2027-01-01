@@ -16,6 +16,7 @@ from modules.director.production_blueprint import ProductionBlueprint
 from modules.director.scene_direction import DirectionPlan
 from modules.director.screenplay import Screenplay
 from modules.director.visual_benchmark import extract_benchmark_frames
+from modules.director.visual_quality_control import inspect_directory
 from modules.visual_engine.svg_provider import ProceduralSVGProvider
 
 
@@ -25,6 +26,7 @@ class VisualProductionReport:
     skipped: list[str]
     failed: dict[str, str]
     output_directory: str
+    quality_control: dict[str, object]
 
     @property
     def success(self) -> bool:
@@ -264,6 +266,7 @@ class VisualAssetEngine:
             except (OSError, TypeError, ValueError, KeyError) as exc:
                 failed[requirement.asset_key] = str(exc)
 
+        quality_report = inspect_directory(root).to_dict()
         brief_path = root / "visual-production-brief.json"
         brief_path.write_text(
             json.dumps({
@@ -275,6 +278,7 @@ class VisualAssetEngine:
                 "assets": prompt_briefs,
                 "character_reference_jobs": character_reference_jobs,
                 "character_visual_benchmarks": benchmark_reports,
+                "visual_quality_control": quality_report,
                 "limitations": [
                     "SVG files in this directory are placeholders, not final cinematic artwork.",
                     "Character reference jobs are queued as provider-neutral instructions; an image-generation provider must be connected to create the PNG files.",
@@ -289,4 +293,5 @@ class VisualAssetEngine:
             skipped=skipped,
             failed=failed,
             output_directory=str(root),
+            quality_control=quality_report,
         )
