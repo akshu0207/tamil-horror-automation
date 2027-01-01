@@ -110,9 +110,9 @@ The existing Aathirai reference image is reused when present.
 
 ## Generate the motion clips
 
-Open the exported Kling package in the Kling website and generate the listed shots using the package's prompts and character references. The manual handoff is intentional: this repository does not assume a supported Kling API or spend credits.
+The exported Google Flow package contains a `commands` array with one guarded `gflow video i2v` command per shot. The `gflow-cli` client is unofficial third-party browser automation, not a Google-supported API. Authenticate with your own Google account, inspect each quoted credit cost, and run only commands you approve. Each command includes a `--max-credits` cap; the Director itself never executes generation.
 
-Download the clips and place them in `input/kling`, naming each file with its exact `shot_id` from the package. Do not rename shots approximately; the importer matches stable IDs.
+Save completed MP4 files in `input/flow` using the exact `shot_id` filename from the package. Do not rename shots approximately; the importer matches stable IDs.
 
 ## Finish the pilot
 
@@ -149,7 +149,7 @@ from modules.director.ollama_vision_inspector import OllamaVisionInspector
 
 reviewer = OllamaVisionInspector()
 report = reviewer.inspect_directory(
-    "input/kling",
+    "input/flow",
     expected_identity=(
         "Aathirai: preserve the benchmark face and proportions; "
         "exactly one single long black braid, never twin braids."
