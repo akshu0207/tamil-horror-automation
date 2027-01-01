@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from modules.production_manager.clip_ingest import import_kling_clips
+from modules.production_manager.clip_ingest import import_kling_clips, import_video_clips
 
 
 def package_file(tmp_path):
@@ -80,3 +80,19 @@ def test_import_rejects_unsafe_or_duplicate_shot_ids(tmp_path):
 def test_import_requires_existing_inbox(tmp_path):
     with pytest.raises(FileNotFoundError, match="inbox does not exist"):
         import_kling_clips(package_file(tmp_path), tmp_path / "missing")
+
+
+
+def test_google_flow_clip_import_records_provider_and_matches_shot_id(tmp_path):
+    package = package_file(tmp_path)
+    inbox = tmp_path / "flow-inbox"
+    inbox.mkdir()
+    (inbox / "scene-001-shot-001.mp4").write_bytes(b"flow-clip")
+    result = import_video_clips(
+        package, inbox, tmp_path / "clips", tmp_path / "flow-manifest.json",
+        provider="google_flow",
+    )
+    assert result["provider"] == "google_flow_import"
+    assert result["clips"][0]["shot_id"] == "scene-001-shot-001"
+    assert result["ready_for_assembly"] is False
+    assert result["missing_shot_ids"] == ["scene-001-shot-002"]
