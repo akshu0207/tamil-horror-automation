@@ -33,7 +33,7 @@ class ImageGenerationRequest:
             raise ValueError("Unsupported aspect_ratio.")
         if Path(self.output_path) == Path("."):
             raise ValueError("output_path is required.")
-        if any(not str(path).strip() for path in self.reference_images):
+        if any(not str(path).strip() or Path(path) == Path(".") for path in self.reference_images):
             raise ValueError("Reference image paths cannot be empty.")
 
 
