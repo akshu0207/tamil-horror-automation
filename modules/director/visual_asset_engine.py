@@ -70,6 +70,7 @@ class VisualAssetEngine:
         skipped: list[str] = []
         failed: dict[str, str] = {}
         prompt_briefs: list[dict[str, object]] = []
+        character_reference_jobs: dict[str, dict[str, object]] = {}
         screenplay_scenes = {scene.number: scene for scene in screenplay.scenes} if screenplay else {}
         directed_scenes = {scene.scene_number: scene for scene in direction.scenes} if direction else {}
 
@@ -167,6 +168,28 @@ class VisualAssetEngine:
                     reference_exists = bool(
                         reference_path and (Path(__file__).resolve().parents[2] / reference_path).is_file()
                     )
+                    from modules.director.character_consistency import CharacterConsistencyEngine
+                    consistency_spec = CharacterConsistencyEngine().build_reference_spec(profile)
+                    reference_output = (
+                        Path("output/assets/character-references")
+                        / (requirement.character_id or "unknown")
+                        / "master-reference.png"
+                    ).as_posix()
+                    reference_prompt = consistency_spec.generation_prompt
+                    reference_job = {
+                        "character_id": requirement.character_id,
+                        "canonical_name": consistency_spec.canonical_name,
+                        "status": "already_available" if reference_exists else "queued_pending_image_provider",
+                        "output_path": reference_output,
+                        "prompt": reference_prompt,
+                        "negative_prompt": consistency_spec.negative_prompt,
+                        "style": "cinematic 3D anime horror; natural young-adult proportions",
+                        "aspect_ratio": "9:16",
+                        "identity_anchors": list(consistency_spec.immutable_anchors),
+                        "reuse_policy": "Generate once per character identity; reuse the same master reference for all shots and episodes.",
+                        "human_review_required": False,
+                    }
+                    character_reference_jobs[requirement.character_id or "unknown"] = reference_job
                     prompt_briefs.append({
                         "asset_key": requirement.asset_key,
                         "asset_type": requirement.asset_type,
@@ -175,25 +198,16 @@ class VisualAssetEngine:
                         "canonical_name": profile.canonical_name if profile else character.name,
                         "style": "cinematic 3D anime horror; natural young-adult proportions",
                         "aspect_ratio": "9:16",
-                        "prompt": (
-                            (
-                                profile.visual_reference.get("generation_prompt", "")
-                                if profile else
-                                "Create an original cinematic 3D anime character using natural adult "
-                                "proportions and the following character description: " + character.visual_identity
-                            )
-                        ),
-                        "negative_prompt": (
-                            profile.visual_reference.get("negative_prompt", "")
-                            if profile else "childlike proportions, inconsistent face, wardrobe changes, text, watermark"
-                        ),
+                        "prompt": reference_prompt,
+                        "negative_prompt": consistency_spec.negative_prompt,
                         "reference_images": [reference_path] if reference_exists else [],
                         "reference_generation_required": not reference_exists,
+                        "reference_generation_job": reference_job,
                         "human_review_required": False,
                         "reference_note": (
                             "Use this exact canonical reference image as the identity anchor."
                             if reference_exists else
-                            "Generate a reusable character reference sheet from this prompt automatically, then reuse it for every shot."
+                            "A reusable reference-generation job has been queued for the configured image provider; no human character approval is required."
                         ),
                     })
                     if not reference_exists:
@@ -229,9 +243,10 @@ class VisualAssetEngine:
                 "provider_calls_made": False,
                 "human_review_required": False,
                 "assets": prompt_briefs,
+                "character_reference_jobs": character_reference_jobs,
                 "limitations": [
                     "SVG files in this directory are placeholders, not final cinematic artwork.",
-                    "Prompt briefs do not create images; an image-generation provider must be connected for automatic artwork.",
+                    "Character reference jobs are queued as provider-neutral instructions; an image-generation provider must be connected to create the PNG files.",
                     "New character reference sheets are marked for automatic generation and do not create an intermediate human approval gate.",
                 ],
             }, ensure_ascii=False, indent=2) + "\n",
