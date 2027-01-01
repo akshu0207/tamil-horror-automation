@@ -53,6 +53,27 @@ Budget safeguards:
 
 The model's current standard short-context rates are maintained in `modules/director/usage_budget.py`. Verify current pricing before changing them: https://developers.openai.com/api/docs/pricing
 
+## Optional OpenAI still-image generation (paid API; disabled by default)
+
+The Director can now pass its visual-production brief to the OpenAI Images API. This is a separate provider from the text-based creative Director and is never activated implicitly.
+
+- Default image model: `gpt-image-2.6-flare`; override with `--image-model` or `OPENAI_IMAGE_MODEL`.
+- Portrait source output: 1024×1536 PNG. The video renderer must crop/pad to final 1080×1920 (9:16); the source is not itself an exact 9:16 frame.
+- Existing reference PNG/JPEG files are passed to the image-edit endpoint to help preserve character identity.
+- Each asset is one API request; the adapter does not retry or silently switch providers.
+- Image calls require the separate `OPENAI_IMAGE_ALLOW_PAID_USAGE=true` opt-in inside the provider, plus `OPENAI_API_KEY`.
+- No image API request is made during tests or normal offline planning.
+
+Example (only after you explicitly approve image-generation spend):
+
+```powershell
+$env:OPENAI_API_KEY = "YOUR_API_KEY"
+$env:OPENAI_IMAGE_ALLOW_PAID_USAGE = "true"
+python -m modules.production_manager.director_cli --provider offline --image-provider openai --character aathirai
+```
+
+Image generation is billed separately from text generation. Current OpenAI pricing lists image input at $8 and image output at $30 per million image tokens for standard processing, plus text input; actual cost depends on image-token usage and settings. Check the live pricing calculator before enabling it: https://platform.openai.com/pricing. The local text-token ledger does not account for image tokens, so do not treat the existing $5 text budget as an image-generation cap. Set a hard spend limit in the API platform before enabling paid image generation.
+
 ## Prepare the first pilot
 
 Use Aathirai as the canonical lead. The Director autonomously creates the supporting cast and their character bibles. New characters do not require manual approval.
