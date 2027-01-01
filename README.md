@@ -4,8 +4,8 @@ A Tamil-first autonomous horror production toolkit. The Director plans original 
 
 ## Current production boundary
 
-- Creative planning, screenplay, direction, production blueprint, character bibles, and Kling shot-package export are local.
-- The default animation adapter is a **manual Kling handoff**. It does not log in, submit jobs, spend credits, poll, or download.
+- Creative planning, screenplay, direction, production blueprint, character bibles, and Google Flow shot-package export are local.
+- The default animation adapter prepares **guarded Google Flow CLI commands** using the unofficial third-party `gflow-cli` browser client. It never launches generation, spends credits, polls, or downloads.
 - Still-image generation currently exports reference-aware prompts and placeholder SVGs. It does not claim those SVGs are final cinematic artwork.
 - Tamil narration uses the configured Edge TTS provider.
 - Final MP4 rendering requires the actual downloaded shot clips and a valid source-rights policy.
@@ -101,8 +101,10 @@ Use Aathirai as the canonical lead. The Director autonomously creates the suppor
 The command prints:
 - the episode title and scene count;
 - the production artifact path under `output/production`;
-- the Kling package path under `output/kling`;
+- the Google Flow package path under `output/flow`;
 - machine-stage results and any blockers.
+
+The Flow package contains one `gflow video i2v` argument list per shot, uses the approved character reference, defaults to `veo-lite` in portrait 9:16, omits the duration flag when the account does not expose it, and applies a per-clip credit cap (default 12). Commands are prepared only; no Flow credits are spent by the Director. Configure the authenticated CLI profile with `--flow-profile` or `TAMIL_HORROR_FLOW_PROFILE`.
 
 The existing Aathirai reference image is reused when present.
 
@@ -117,7 +119,7 @@ Download the clips and place them in `input/kling`, naming each file with its ex
 Run the finalizer with the exact artifact and package paths printed by the prepare command:
 
 ```powershell
-python -m modules.production_manager.complete_episode --artifact "output/production/<artifact>.json" --package "output/kling/<package>.json" --inbox input/kling --rights-file config/source-rights.json
+python -m modules.production_manager.complete_episode --artifact "output/production/<artifact>.json" --package "output/flow/<package>.json" --inbox input/flow --rights-file config/source-rights.json
 ```
 
 On the first run, it creates a source-rights template and stops before rendering. Review the current terms for each source provider once and complete the template with evidence-supported details. This is a one-time source-policy setup, not a per-episode creative approval. Never claim commercial rights without checking the applicable terms.
@@ -134,7 +136,7 @@ Only review the completed MP4s. No manual script, dialogue, character, shot, or 
 python -m pytest -q
 ```
 
-The test suite covers offline planning, provider contracts and production workflows. A green test suite does not prove that OpenAI API access/credits, Edge TTS network access, Kling website generation, or a real-world monetized-use license is available; those are environment/provider checks.
+The test suite covers offline planning, provider contracts and production workflows. A green test suite does not prove that OpenAI API access/credits, Edge TTS network access, Google Flow account access/credits, the unofficial gflow-cli client, or a real-world monetized-use license is available; those are environment/provider checks.
 
 ## Optional local AI vision inspection
 
