@@ -126,7 +126,8 @@ class OpenAIImageProvider:
             body, content_type = self._multipart(fields, request.reference_images)
             endpoint = "https://api.openai.com/v1/images/edits"
         else:
-            body, content_type = self._multipart(fields, ())
+            body = json.dumps(fields).encode("utf-8")
+            content_type = "application/json"
             endpoint = "https://api.openai.com/v1/images/generations"
 
         http_request = Request(
