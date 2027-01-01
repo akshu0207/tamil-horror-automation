@@ -38,6 +38,7 @@ def make_provider(tmp_path, **kwargs):
         api_key="test-key", model="gpt-6.2-sol",
         base_url="https://example.test/v1",
         usage_budget=UsageBudget(tmp_path / "usage.sqlite3", monthly_budget_usd=5.0),
+        allow_paid_usage=True,
         **kwargs,
     )
 
@@ -140,6 +141,15 @@ def test_openai_responses_provider_rejects_non_https_endpoint(tmp_path):
             api_key="test-key", model="gpt-6.2-sol", base_url="http://example.test/v1",
             usage_budget=UsageBudget(tmp_path / "usage.sqlite3"),
         )
+
+
+def test_openai_responses_provider_blocks_paid_calls_without_explicit_opt_in(tmp_path):
+    provider = make_provider(tmp_path, allow_paid_usage=False)
+    with patch("modules.director.openai_responses_provider.urlopen") as mocked:
+        with pytest.raises(RuntimeError, match="paid usage is disabled"):
+            provider.generate_pitch("horror", avoid_titles=set(), existing_character_names=set())
+    mocked.assert_not_called()
+    assert provider.usage_budget.month_to_date_usd() == 0
 
 
 def test_openai_responses_provider_blocks_unknown_unpriced_model_before_network(tmp_path):
