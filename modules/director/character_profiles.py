@@ -15,19 +15,27 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
 
 def resolve_character_reference_path(profile: "CharacterProfile", repository_root: str | Path | None = None) -> str | None:
-    """Resolve the preferred canonical reference, with a committed Aathirai fallback."""
+    """Resolve the canonical reference image, preferring the approved master."""
     root = Path(repository_root) if repository_root is not None else REPOSITORY_ROOT
     configured = profile.visual_reference.get("asset_path")
-    candidates = [configured] if configured else []
+    candidates: list[str | None] = []
     if profile.character_id == "aathirai":
-        candidates.append("assets/characters/aathirai/reference-sheet.jpg")
+        candidates.append("assets/characters/aathirai/approved-master-reference.png")
+    candidates.extend((configured, "assets/characters/aathirai/reference-sheet.jpg")
+                      if profile.character_id == "aathirai"
+                      else (configured,))
+    seen: set[str] = set()
     for candidate in candidates:
         if not candidate:
             continue
-        path = Path(candidate)
+        normalized = str(candidate).replace("\\\\", "/")
+        if normalized in seen:
+            continue
+        seen.add(normalized)
+        path = Path(normalized)
         resolved = path if path.is_absolute() else root / path
         if resolved.is_file():
-            return str(candidate).replace("\\\\", "/")
+            return normalized
     return configured
 
 
