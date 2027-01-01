@@ -57,7 +57,7 @@ def _write_rights_template(destination: Path, source_assets: list[dict[str, str]
 
 
 def complete_episode(production_artifact: str | Path, kling_package: str | Path, *, kling_inbox: str | Path = "input/flow", rights_file: str | Path, week_start: date | None = None, series_name: str = "Tamil Horror Series", database: str | Path = "data/production.db", output_directory: str | Path = "output") -> dict[str, Any]:
-    """Import Kling clips, generate Tamil audio, render six videos and request final review."""
+    """Import Google Flow clips, generate Tamil audio, render six videos and request final review."""
     artifact_path = Path(production_artifact).expanduser()
     artifact = json.loads(artifact_path.read_text(encoding="utf-8-sig"))
     run = artifact.get("run", artifact)
@@ -72,7 +72,7 @@ def complete_episode(production_artifact: str | Path, kling_package: str | Path,
     clip_manifest_path = root / "production" / f"{screenplay.episode_id}-clip-manifest.json"
     clip_result = import_video_clips(kling_package, kling_inbox, root / "assets" / "clips" / screenplay.episode_id, clip_manifest_path, provider="google_flow")
     if clip_result["episode_id"] != screenplay.episode_id:
-        raise ValueError("Kling package episode_id does not match the Director production artifact.")
+        raise ValueError("animation package episode_id does not match the Director production artifact.")
     if not clip_result["ready_for_assembly"]:
         return {"status": "waiting_for_flow_clips", "episode_id": screenplay.episode_id, "clip_manifest": str(clip_manifest_path.resolve()), "missing_shot_ids": clip_result["missing_shot_ids"], "ambiguous_shots": clip_result["ambiguous_shots"], "unmatched_files": clip_result["unmatched_files"], "next_action": "Download the missing Google Flow shots, name each file with its exact shot ID, and run this command again."}
 
@@ -140,7 +140,7 @@ def complete_episode(production_artifact: str | Path, kling_package: str | Path,
 def main() -> int:
     parser = argparse.ArgumentParser(description="Finish an episode after Google Flow downloads: Tamil audio, Shorts, compilation and final review.")
     parser.add_argument("--artifact", required=True, help="Director production artifact JSON")
-    parser.add_argument("--package", required=True, help="Kling shot package JSON")
+    parser.add_argument("--package", required=True, help="animation shot package JSON")
     parser.add_argument("--inbox", default="input/flow", help="Folder containing downloaded Google Flow clips")
     parser.add_argument("--rights-file", required=True, help="Reusable source rights policies JSON")
     parser.add_argument("--week-start", help="Optional Monday date YYYY-MM-DD; defaults to next Monday")
