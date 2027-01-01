@@ -161,6 +161,10 @@ def test_google_flow_provider_exports_guarded_commands_without_running_them(tmp_
     assert job.metadata["max_credits_per_clip"] == 12
     package = json.loads(job.artifact_path.read_text(encoding="utf-8"))
     assert package["provider"] == "google_flow_cli"
+    assert "Kling" not in package["suggested_settings"]["note"]
+    assert "Kling" not in json.dumps(package["suggested_settings"])
+    assert "Kling account" not in package["usage_note"]
+    assert "Google Flow" in package["suggested_settings"]["note"]
     assert len(package["commands"]) == 1
     command = package["commands"][0]
     argv = command["argv"]
