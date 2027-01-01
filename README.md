@@ -61,6 +61,7 @@ The Director can now pass its visual-production brief to the OpenAI Images API. 
 - Portrait source output: 1024×1536 PNG. The video renderer must crop/pad to final 1080×1920 (9:16); the source is not itself an exact 9:16 frame.
 - Existing reference PNG/JPEG files are passed to the image-edit endpoint to help preserve character identity.
 - Each asset is one API request; the adapter does not retry or silently switch providers.
+- Safety cap: at most 3 image requests per Python process by default. Set `OPENAI_IMAGE_MAX_REQUESTS_PER_RUN` to a different positive number only after checking the budget; this is a request-count guard, not a dollar cap.
 - Image calls require the separate `OPENAI_IMAGE_ALLOW_PAID_USAGE=true` opt-in inside the provider, plus `OPENAI_API_KEY`.
 - No image API request is made during tests or normal offline planning.
 
