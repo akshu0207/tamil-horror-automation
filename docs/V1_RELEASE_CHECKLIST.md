@@ -13,7 +13,7 @@ V1 is feature-frozen. Do not add new engines, providers, dashboards, publishing 
 
 ## V1 acceptance checks
 
-- [x] Full Python test suite passes in GitHub Actions (latest verified run: Python tests #64).
+- [x] Full Python test suite passes in GitHub Actions (latest verified run: Python tests #82).
 - [x] Offline planning and production artifact/Google Flow package path are implemented.
 - [x] Voice generation and FFmpeg assembly path are implemented and covered by tests.
 - [x] Technical and rights gates prevent release when required inputs or declarations are missing.
