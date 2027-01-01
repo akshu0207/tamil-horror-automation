@@ -16,6 +16,14 @@ A Tamil-first autonomous horror production toolkit. The Director plans original 
 
 The first creator-selected Google Flow clip is the preferred style/performance benchmark for Aathirai. See [`assets/characters/aathirai/VIDEO_BENCHMARK.md`](assets/characters/aathirai/VIDEO_BENCHMARK.md) and the canonical character profile at `config/characters/aathirai.json`. The MP4 belongs at `assets/characters/aathirai/visual-benchmark-first-flow.mp4`; it must be copied there locally after downloading the original clip.
 
+## Aathirai visual identity lock
+
+The Director now carries Aathirai's canonical identity constraints into every exported animation shot. Her permanent hair rule is **one single long black braid**; ambiguous image references never override that written rule. Shot prompts also identify the first creator-selected Google Flow MP4 as the preferred style/performance benchmark.
+
+When the MP4 exists at `assets/characters/aathirai/visual-benchmark-first-flow.mp4`, the visual asset pipeline attempts to extract representative JPEG frames with the local `ffmpeg` executable. The frames are added to the provider-neutral visual-production brief alongside the approved master image. If the video or FFmpeg is unavailable, planning continues and the brief records the exact missing prerequisite.
+
+This is reference guidance, not a guarantee of pixel-identical AI generations. Video providers must still receive the actual reference media through their supported UI/API; a local path written into a prompt does not upload the file by itself. The default workflow does not spend provider credits.
+
 ## Setup
 
 Use Python 3.11+ (CI currently verifies Python 3.12).
