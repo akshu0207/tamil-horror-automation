@@ -35,7 +35,7 @@ class GoogleFlowCLIProvider:
             raise ValueError("max_credits_per_clip must be at least 1.")
         self.package_builder = package_builder or KlingPackageBuilder()
         self.job_store = job_store or AnimationJobStore()
-        self.profile = profile or os.getenv("GFLOW_CLI_PROFILE", "flow-test")
+        self.profile = profile or os.getenv("TAMIL_HORROR_FLOW_PROFILE", "flow-test")
         self.model = model
         self.max_credits_per_clip = max_credits_per_clip
 
