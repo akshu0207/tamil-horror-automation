@@ -35,7 +35,7 @@ def make_inputs(tmp_path):
             "screenplay": screenplay,
         }
     }, ensure_ascii=False), encoding="utf-8")
-    package = tmp_path / "kling-package.json"
+    package = tmp_path / "flow-package.json"
     package.write_text(json.dumps({
         "episode_id": episode_id,
         "shots": [
@@ -102,7 +102,7 @@ def test_finalizer_waits_for_truthful_rights_metadata_then_requests_final_review
     )
     assert first["status"] == "awaiting_source_policy"
     template = json.loads(Path(first["rights_template"]).read_text(encoding="utf-8"))
-    assert set(template["sources"]) == {"kling_manual", "edge_tts"}
+    assert set(template["sources"]) == {"google_flow", "edge_tts"}
     for source_id, record in template["sources"].items():
         record.update({
             "reviewed_for_monetized_youtube": True,
@@ -135,7 +135,7 @@ def test_finalizer_waits_for_truthful_rights_metadata_then_requests_final_review
     assert "No video has been uploaded" in result["publishing_note"]
 
 
-def test_finalizer_reports_missing_kling_shots_without_generating_voice(tmp_path, monkeypatch):
+def test_finalizer_reports_missing_flow_shots_without_generating_voice(tmp_path, monkeypatch):
     import modules.production_manager.complete_episode as pipeline
 
     artifact, package, inbox, episode_id = make_inputs(tmp_path)
@@ -148,5 +148,5 @@ def test_finalizer_reports_missing_kling_shots_without_generating_voice(tmp_path
         artifact, package, kling_inbox=inbox, rights_file=tmp_path / "rights.json",
         database=tmp_path / "production.db", output_directory=tmp_path / "output",
     )
-    assert result["status"] == "waiting_for_kling_clips"
+    assert result["status"] == "waiting_for_flow_clips"
     assert result["missing_shot_ids"] == ["scene-005-shot-001"]
