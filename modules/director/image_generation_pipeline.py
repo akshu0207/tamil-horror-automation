@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,7 @@ class ImageJobOutcome:
     output_path: str | None = None
     provider: str | None = None
     message: str = ""
+    canonical_reference_path: str | None = None
 
 
 @dataclass(frozen=True)
@@ -160,8 +162,34 @@ class VisualImageGenerationPipeline:
                         message="Provider output is missing or is not a valid PNG signature.",
                     ))
                     continue
+                canonical_reference_path = None
+                if item.get("asset_type") == "character_visual" and item.get("reference_generation_required") is True:
+                    reference_job = item.get("reference_generation_job")
+                    if not isinstance(reference_job, dict):
+                        raise ValueError("Character reference generation job is missing.")
+                    requested_reference = reference_job.get("output_path")
+                    if not isinstance(requested_reference, str) or not requested_reference.strip():
+                        raise ValueError("Character reference output_path is missing.")
+                    reference_target = Path(requested_reference).expanduser()
+                    if not reference_target.is_absolute():
+                        reference_target = self.project_root / reference_target
+                    reference_target = reference_target.resolve()
+                    try:
+                        reference_target.relative_to(self.project_root)
+                    except ValueError as exc:
+                        raise ValueError("Character reference output path escapes the project root.") from exc
+                    if reference_target == actual:
+                        raise ValueError("Character reference path cannot overwrite the generated asset path.")
+                    if reference_target.exists():
+                        raise FileExistsError(
+                            f"Character master reference already exists; refusing to overwrite: {reference_target}"
+                        )
+                    reference_target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(actual, reference_target)
+                    canonical_reference_path = str(reference_target)
                 completed.append(ImageJobOutcome(
-                    asset_id, "completed", str(actual), self.provider_id, result.message,
+                    asset_id, "completed", str(actual), self.provider_id,
+                    result.message, canonical_reference_path,
                 ))
             except Exception as exc:
                 # A single provider failure must not abort the remaining visual jobs.
