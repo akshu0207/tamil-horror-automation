@@ -60,7 +60,7 @@ def test_generation_uses_json_endpoint_and_writes_png(tmp_path):
     assert sent.get_header("Content-type") == "application/json"
     body = json.loads(sent.data.decode("utf-8"))
     assert body["model"] == "gpt-image-2.6-flare"
-    assert body["n"] == "1"
+    assert body["n"] == 1
     assert body["size"] == "1024x1536"
     assert result.success
     assert result.output_path.read_bytes() == PNG
