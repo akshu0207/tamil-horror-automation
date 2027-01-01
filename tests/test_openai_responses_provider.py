@@ -5,6 +5,7 @@ import pytest
 
 from modules.director.models import CharacterBlueprint, EpisodePitch
 from modules.director.openai_responses_provider import OpenAIResponsesCreativeProvider
+from modules.director.usage_budget import UsageBudget
 
 
 class FakeResponse:
@@ -24,6 +25,7 @@ class FakeResponse:
 def response_for(data):
     return {
         "status": "completed",
+        "usage": {"input_tokens": 1200, "output_tokens": 800},
         "output": [{
             "type": "message",
             "content": [{"type": "output_text", "text": json.dumps(data, ensure_ascii=False)}],
@@ -31,13 +33,16 @@ def response_for(data):
     }
 
 
-def make_provider():
+def make_provider(tmp_path, **kwargs):
     return OpenAIResponsesCreativeProvider(
-        api_key="test-key", model="test-model", base_url="https://example.test/v1"
+        api_key="test-key", model="gpt-6.2-sol",
+        base_url="https://example.test/v1",
+        usage_budget=UsageBudget(tmp_path / "usage.sqlite3", monthly_budget_usd=5.0),
+        **kwargs,
     )
 
 
-def test_openai_responses_provider_generates_tamil_pitch_and_uses_structured_outputs():
+def test_openai_responses_provider_generates_tamil_pitch_and_uses_structured_outputs(tmp_path):
     data = {
         "title": "நிழலின் மறுபக்கம்",
         "logline": "ஒரு பெண் தன் நிழல் தன்னைவிட முன்பே வீட்டுக்குத் திரும்புவதைப் பார்க்கிறாள்.",
@@ -50,26 +55,30 @@ def test_openai_responses_provider_generates_tamil_pitch_and_uses_structured_out
             "backstory": "சிறுவயதில் அந்த வீட்டை விட்டு வெளியேறியவர்.",
         }],
     }
+    provider = make_provider(tmp_path)
     with patch(
         "modules.director.openai_responses_provider.urlopen",
         return_value=FakeResponse(response_for(data)),
     ) as mocked:
-        pitch = make_provider().generate_pitch(
+        pitch = provider.generate_pitch(
             "horror", avoid_titles=set(), existing_character_names=set()
         )
 
     request = mocked.call_args.args[0]
     payload = json.loads(request.data.decode("utf-8"))
     assert request.full_url == "https://example.test/v1/responses"
+    assert payload["model"] == "gpt-6.2-sol"
+    assert payload["max_output_tokens"] == 12000
     assert payload["text"]["format"]["type"] == "json_schema"
     assert payload["text"]["format"]["strict"] is True
     assert payload["store"] is False
     assert pitch.title == "நிழலின் மறுபக்கம்"
     assert pitch.language == "ta"
     assert pitch.characters[0].name == "மாலதி"
+    assert provider.usage_budget.month_to_date_usd() > 0
 
 
-def test_openai_responses_provider_generates_screenplay_and_checks_character_names():
+def test_openai_responses_provider_generates_screenplay_and_checks_character_names(tmp_path):
     pitch = EpisodePitch(
         title="இருள் அழைக்கும் வீடு", genre="horror", logline="ஒரு அழைப்பு",
         premise="ஒரு வீடு இரவில் பெயர்களை அழைக்கிறது.",
@@ -95,7 +104,9 @@ def test_openai_responses_provider_generates_screenplay_and_checks_character_nam
         "modules.director.openai_responses_provider.urlopen",
         return_value=FakeResponse(response_for(data)),
     ):
-        screenplay = make_provider().generate_screenplay(pitch, continuity_context="மாலதி நீலச் சால்வை அணிவார்.")
+        screenplay = make_provider(tmp_path).generate_screenplay(
+            pitch, continuity_context="மாலதி நீலச் சால்வை அணிவார்."
+        )
 
     assert len(screenplay.scenes) == 5
     assert screenplay.language == "ta"
@@ -103,25 +114,52 @@ def test_openai_responses_provider_generates_screenplay_and_checks_character_nam
     assert screenplay.next_week_teaser.startswith("அடுத்த வாரம்")
 
 
-def test_openai_responses_provider_rejects_incomplete_response():
+def test_openai_responses_provider_rejects_incomplete_response(tmp_path):
     with patch(
         "modules.director.openai_responses_provider.urlopen",
         return_value=FakeResponse({"status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"}}),
     ):
         with pytest.raises(RuntimeError, match="did not complete"):
-            make_provider().generate_pitch(
+            make_provider(tmp_path).generate_pitch(
                 "horror", avoid_titles=set(), existing_character_names=set()
             )
 
 
-def test_openai_responses_provider_requires_api_key(monkeypatch):
+def test_openai_responses_provider_requires_api_key(monkeypatch, tmp_path):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     with pytest.raises(ValueError, match="OPENAI_API_KEY"):
-        OpenAIResponsesCreativeProvider(model="test-model")
+        OpenAIResponsesCreativeProvider(
+            model="gpt-6.2-sol",
+            usage_budget=UsageBudget(tmp_path / "usage.sqlite3"),
+        )
 
 
-def test_openai_responses_provider_rejects_non_https_endpoint():
+def test_openai_responses_provider_rejects_non_https_endpoint(tmp_path):
     with pytest.raises(ValueError, match="HTTPS"):
         OpenAIResponsesCreativeProvider(
-            api_key="test-key", model="test-model", base_url="http://example.test/v1"
+            api_key="test-key", model="gpt-6.2-sol", base_url="http://example.test/v1",
+            usage_budget=UsageBudget(tmp_path / "usage.sqlite3"),
         )
+
+
+def test_openai_responses_provider_blocks_unknown_unpriced_model_before_network(tmp_path):
+    provider = OpenAIResponsesCreativeProvider(
+        api_key="test-key", model="unverified-model",
+        usage_budget=UsageBudget(tmp_path / "usage.sqlite3"),
+    )
+    with patch("modules.director.openai_responses_provider.urlopen") as mocked:
+        with pytest.raises(ValueError, match="No verified standard pricing"):
+            provider.generate_pitch("horror", avoid_titles=set(), existing_character_names=set())
+    mocked.assert_not_called()
+
+
+def test_usage_budget_blocks_requests_that_would_cross_monthly_cap(tmp_path):
+    budget = UsageBudget(tmp_path / "usage.sqlite3", monthly_budget_usd=0.01)
+    budget.record_usage("gpt-6.2-sol", 1000, 500)
+    with pytest.raises(RuntimeError, match="budget guard blocked"):
+        budget.ensure_within_budget("gpt-6.2-sol", 1000, 12000)
+
+
+def test_usage_budget_refuses_unknown_models(tmp_path):
+    with pytest.raises(ValueError, match="No verified standard pricing"):
+        UsageBudget(tmp_path / "usage.sqlite3").ensure_within_budget("unknown", 100, 100)
