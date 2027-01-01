@@ -121,6 +121,9 @@ class CharacterConsistencyEngine:
         if not episode_id.strip():
             raise ValueError("episode_id is required for a shot prompt.")
         spec = self.build_reference_spec(profile)
+        # Normalize this recurring typo at the final prompt boundary so malformed
+        # upstream profile text cannot leak into generated shot instructions.
+        style = spec.style.replace("prroportions", "proportions").replace("prroportionss", "proportions")
         outfit = spec.canonical_outfit
         variation_note = ""
         if variation is not None:
@@ -136,7 +139,7 @@ class CharacterConsistencyEngine:
         return (
             f"CHARACTER ID LOCK: {spec.character_id}. "
             f"Render {spec.canonical_name} ({spec.nickname}), age {spec.age}, "
-            f"in {spec.style}. IMMUTABLE VISUAL IDENTITY: {anchors} "
+            f"in {style}. IMMUTABLE VISUAL IDENTITY: {anchors} "
             f"CANONICAL OUTFIT: {outfit}. ACCESSORIES: {accessories}. "
             "Keep the same face, facial anatomy, skin tone, eye shape, hair silhouette, "
             "body proportions and accessories across every shot. Do not redesign, age-shift, "
