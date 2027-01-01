@@ -50,17 +50,27 @@ def main() -> int:
         animation_output_directory="output/kling",
     )
     run = orchestrator.run()
-    record = ProductionRunRecorder(
-        ProductionStore(args.database), args.output_directory
-    ).record(run)
-    animation_job = None
-    if run.blueprint is not None and run.review is not None and run.review.passed:
-        animation_job = orchestrator.prepare_animation(run)
     print(f"Director status: {run.status}")
     print(f"Episode: {run.episode.title if run.episode else 'not created'}")
     print(f"Scenes: {len(run.direction.scenes) if run.direction else 0}")
+
+    # A failed concept/screenplay stage has no episode to persist. Report the
+    # actual orchestration error instead of masking it with a recorder exception.
+    if run.episode is None or run.status == "failed":
+        if run.error:
+            print(f"ERROR: {run.error}")
+        for stage in run.stages:
+            print(f"{stage.name}: {stage.status} — {stage.detail}")
+        return 1
+
+    record = ProductionRunRecorder(
+        ProductionStore(args.database), args.output_directory
+    ).record(run)
     print(f"Shots recorded: {len(record['shot_records'])}")
     print(f"Production artifact: {record['artifact_path']}")
+    animation_job = None
+    if run.blueprint is not None and run.review is not None and run.review.passed:
+        animation_job = orchestrator.prepare_animation(run)
     if animation_job is not None:
         print(f"Kling package: {animation_job.artifact_path}")
         print("Kling generation: manual website handoff; no credits were spent.")
