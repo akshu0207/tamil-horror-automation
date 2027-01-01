@@ -133,3 +133,30 @@ def test_generated_character_profile_rejects_unsafe_identifier(tmp_path):
     )
     with pytest.raises(ValueError, match="file-safe"):
         save_generated_character_profile(character, tmp_path)
+
+def test_aathirai_reference_resolution_prefers_approved_master_over_legacy_fallback(tmp_path):
+    from modules.director.character_profiles import resolve_character_reference_path
+
+    approved = tmp_path / "assets/characters/aathirai/approved-master-reference.png"
+    legacy = tmp_path / "assets/characters/aathirai/reference-sheet.jpg"
+    approved.parent.mkdir(parents=True)
+    approved.write_bytes(b"approved-master")
+    legacy.write_bytes(b"legacy-reference")
+
+    profile = load_character_profile("aathirai")
+    resolved = resolve_character_reference_path(profile, tmp_path)
+
+    assert resolved == "assets/characters/aathirai/approved-master-reference.png"
+
+
+def test_aathirai_reference_resolution_falls_back_when_approved_master_is_missing(tmp_path):
+    from modules.director.character_profiles import resolve_character_reference_path
+
+    legacy = tmp_path / "assets/characters/aathirai/reference-sheet.jpg"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_bytes(b"legacy-reference")
+
+    profile = load_character_profile("aathirai")
+    resolved = resolve_character_reference_path(profile, tmp_path)
+
+    assert resolved == "assets/characters/aathirai/reference-sheet.jpg"
