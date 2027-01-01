@@ -1,6 +1,6 @@
-"""Finish a Director episode after the manual Kling website step.
+"""Finish a Director episode after Google Flow clips have been downloaded locally.
 
-No Kling login, API calls, credit spending, or YouTube uploads occur here.
+No Flow login, generation, credit spending, or YouTube uploads occur here.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from typing import Any
 
 from modules.director.rights_gate import expand_source_policies
 from modules.director.screenplay import Screenplay
-from modules.production_manager.clip_ingest import import_kling_clips
+from modules.production_manager.clip_ingest import import_video_clips
 from modules.production_manager.episode_packager import create_episode_release_files
 from modules.production_manager.store import ProductionStore
 from modules.production_manager.weekly_renderer import render_weekly_release
@@ -27,7 +27,7 @@ def next_monday(today: date | None = None) -> date:
 def _required_render_assets(clip_manifest: dict[str, Any], voice_manifest: dict[str, Any], video_plan: dict[str, Any], output_directory: Path) -> list[dict[str, str]]:
     assets: list[dict[str, str]] = []
     for item in clip_manifest.get("clips", []):
-        assets.append({"path": str(Path(item["path"]).expanduser().resolve()), "media_type": "video", "source_id": "kling_manual"})
+        assets.append({"path": str(Path(item["path"]).expanduser().resolve()), "media_type": "video", "source_id": "google_flow"})
     audio_paths = [voice_manifest["audio_path"]]
     audio_paths.extend(item["audio_path"] for item in voice_manifest.get("scene_audio", []))
     for short in video_plan.get("short_video_plan", []):
@@ -56,7 +56,7 @@ def _write_rights_template(destination: Path, source_assets: list[dict[str, str]
     return destination
 
 
-def complete_episode(production_artifact: str | Path, kling_package: str | Path, *, kling_inbox: str | Path = "input/kling", rights_file: str | Path, week_start: date | None = None, series_name: str = "Tamil Horror Series", database: str | Path = "data/production.db", output_directory: str | Path = "output") -> dict[str, Any]:
+def complete_episode(production_artifact: str | Path, kling_package: str | Path, *, kling_inbox: str | Path = "input/flow", rights_file: str | Path, week_start: date | None = None, series_name: str = "Tamil Horror Series", database: str | Path = "data/production.db", output_directory: str | Path = "output") -> dict[str, Any]:
     """Import Kling clips, generate Tamil audio, render six videos and request final review."""
     artifact_path = Path(production_artifact).expanduser()
     artifact = json.loads(artifact_path.read_text(encoding="utf-8-sig"))
@@ -70,11 +70,11 @@ def complete_episode(production_artifact: str | Path, kling_package: str | Path,
 
     root = Path(output_directory).expanduser()
     clip_manifest_path = root / "production" / f"{screenplay.episode_id}-clip-manifest.json"
-    clip_result = import_kling_clips(kling_package, kling_inbox, root / "assets" / "clips" / screenplay.episode_id, clip_manifest_path)
+    clip_result = import_video_clips(kling_package, kling_inbox, root / "assets" / "clips" / screenplay.episode_id, clip_manifest_path, provider="google_flow")
     if clip_result["episode_id"] != screenplay.episode_id:
         raise ValueError("Kling package episode_id does not match the Director production artifact.")
     if not clip_result["ready_for_assembly"]:
-        return {"status": "waiting_for_kling_clips", "episode_id": screenplay.episode_id, "clip_manifest": str(clip_manifest_path.resolve()), "missing_shot_ids": clip_result["missing_shot_ids"], "ambiguous_shots": clip_result["ambiguous_shots"], "unmatched_files": clip_result["unmatched_files"], "next_action": "Generate or download the missing Kling shots, name each file with its exact shot ID, and run this command again."}
+        return {"status": "waiting_for_flow_clips", "episode_id": screenplay.episode_id, "clip_manifest": str(clip_manifest_path.resolve()), "missing_shot_ids": clip_result["missing_shot_ids"], "ambiguous_shots": clip_result["ambiguous_shots"], "unmatched_files": clip_result["unmatched_files"], "next_action": "Download the missing Google Flow shots, name each file with its exact shot ID, and run this command again."}
 
     audio_directory = root / "audio" / screenplay.episode_id
     voice_manifest_path = audio_directory / f"{screenplay.episode_id}-voice-manifest.json"
@@ -138,10 +138,10 @@ def complete_episode(production_artifact: str | Path, kling_package: str | Path,
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Finish an episode after Kling downloads: Tamil audio, Shorts, compilation and final review.")
+    parser = argparse.ArgumentParser(description="Finish an episode after Google Flow downloads: Tamil audio, Shorts, compilation and final review.")
     parser.add_argument("--artifact", required=True, help="Director production artifact JSON")
     parser.add_argument("--package", required=True, help="Kling shot package JSON")
-    parser.add_argument("--inbox", default="input/kling")
+    parser.add_argument("--inbox", default="input/flow", help="Folder containing downloaded Google Flow clips")
     parser.add_argument("--rights-file", required=True, help="Reusable source rights policies JSON")
     parser.add_argument("--week-start", help="Optional Monday date YYYY-MM-DD; defaults to next Monday")
     parser.add_argument("--series-name", default="Tamil Horror Series")
