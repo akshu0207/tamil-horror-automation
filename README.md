@@ -46,6 +46,7 @@ Budget safeguards:
 - Default application budget: USD $5.00 per UTC calendar month (roughly the agreed ₹500 ceiling before any taxes or currency/payment charges; exchange rates vary).
 - Every request is preflighted using a deliberately conservative UTF-8 byte-count input estimate plus the configured maximum output tokens.
 - Actual API token usage is recorded after each response; if usage metadata is missing, the ledger records the conservative estimate.
+- The provider itself checks `OPENAI_ALLOW_PAID_USAGE=true` before every network request, so direct Python use cannot bypass the paid-usage opt-in.
 - Requests for models without a configured, verified standard price are blocked.
 - The output limit defaults to 12,000 tokens per request.
 - This local guard is a safety layer, not an exact invoice or a substitute for setting a hard monthly spend limit in the OpenAI Platform. It is intended for the project's sequential CLI workflow; do not run multiple concurrent paid CLI processes against the same budget.
