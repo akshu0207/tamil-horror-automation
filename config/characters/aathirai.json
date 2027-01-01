@@ -41,7 +41,7 @@
     "age_presentation": "Young adult, 22; never childlike.",
     "face": "Soft oval face, natural eyebrows, expressive dark-brown eyes that are realistic in scale.",
     "skin": "Warm brown complexion with natural tonal variation and subtle skin texture.",
-    "hair": "Long black hair in a practical braid, with a few loose flyaway strands.",
+    "hair": "One single long black braid only, clearly readable as one continuous plait; never twin braids or multiple braids. Keep a few natural loose flyaway strands around the face. Preserve the hairstyle silhouette and braid placement consistently across shots.",
     "wardrobe": "Everyday Tamil casual clothing; simple indigo cotton kurta with comfortable leggings as the initial signature outfit.",
     "accessories": [
       "small understated silver earrings",
@@ -59,6 +59,7 @@
     ]
   },
   "performance_rules": [
+    "Aathirai's canonical hairstyle is exactly one single long black braid. Never generate twin braids, two plaits, or multiple braids; if a reference image is ambiguous, follow this written rule.",
     "Keep facial anatomy, skin tone, eye shape, hair silhouette and body proportions consistent across shots.",
     "Expressions must come from believable facial acting, not extreme cartoon deformation.",
     "Movement must respect natural body mechanics, weight, balance and timing.",
@@ -83,16 +84,28 @@
   },
   "visual_reference": {
     "status": "generated_reference_sheet",
-    "note": "Approved original Aathirai reference sheet is committed in the repository. Use it as a visual identity guide while preserving the canonical written character bible.",
+    "note": "Use the approved written character bible and the first creator-selected Google Flow video benchmark together. The video is the preferred style/performance reference; the written single-braid rule resolves any ambiguous hairstyle depiction.",
     "generation_prompt": "Create an original cinematic 3D anime character reference of Aathirai, affectionately called Kichu: a 22-year-old Tamil young woman with natural warm-brown skin, a soft oval face, realistic-scale expressive dark-brown eyes, natural eyebrows, long black hair in a practical braid with a few loose strands, a simple indigo cotton kurta and comfortable leggings, small silver earrings and a tiny copper pendant. Minimal makeup, subtle natural skin texture, human-like proportions, relaxed slightly awkward posture and a genuine mischievous half-smile. Grounded contemporary Tamil small-town sensibility. High-end cinematic 3D animation character design, soft natural lighting, detailed but restrained materials, believable anatomy. Entirely original character design; no resemblance to existing franchises or known characters.",
     "negative_prompt": "oversized eyes, plastic skin, glossy doll appearance, exaggerated anime proportions, heavy makeup, ornate fantasy costume, sexualised styling, generic influencer look, primitive geometric body, copied franchise design, text, watermark",
-    "asset_path": "assets/characters/aathirai/approved-master-reference.png"
+    "asset_path": "assets/characters/aathirai/approved-master-reference.png",
+    "video_benchmark": {
+      "status": "creator_selected_first_google_flow_generation",
+      "asset_path": "assets/characters/aathirai/visual-benchmark-first-flow.mp4",
+      "provider": "Google Flow",
+      "model": "Omni 1.2 Flash",
+      "aspect_ratio": "9:16",
+      "duration_seconds": 4.032,
+      "resolution": "720x1280",
+      "frame_rate_fps": 24,
+      "purpose": "Primary style and performance benchmark for Aathirai's cinematic 3D anime appearance, lighting, atmosphere, framing, and natural acting. Preserve this look in future generations while obeying the single-braid hair canon.",
+      "note": "This clip is a visual benchmark, not a guarantee of frame-perfect identity. The original MP4 must be copied into this repository path by the creator."
+    }
   },
   "production_status": {
     "character_bible": "approved_initial_direction",
     "final_reference_image": "approved_master_reference_local",
     "voice_reference": "pending",
-    "animation_provider": "not_locked",
+    "animation_provider": "google_flow_omni_1_2_flash_tested_not_locked",
     "location_and_backstory": "pending"
   }
 }
