@@ -15,6 +15,7 @@ from modules.director.models import EpisodePitch
 from modules.director.production_blueprint import ProductionBlueprint
 from modules.director.scene_direction import DirectionPlan
 from modules.director.screenplay import Screenplay
+from modules.director.visual_benchmark import extract_benchmark_frames
 from modules.visual_engine.svg_provider import ProceduralSVGProvider
 
 
@@ -71,6 +72,7 @@ class VisualAssetEngine:
         failed: dict[str, str] = {}
         prompt_briefs: list[dict[str, object]] = []
         character_reference_jobs: dict[str, dict[str, object]] = {}
+        benchmark_reports: dict[str, dict[str, object]] = {}
         screenplay_scenes = {scene.number: scene for scene in screenplay.scenes} if screenplay else {}
         directed_scenes = {scene.scene_number: scene for scene in direction.scenes} if direction else {}
 
@@ -176,6 +178,32 @@ class VisualAssetEngine:
                         / "master-reference.png"
                     ).as_posix()
                     reference_prompt = consistency_spec.generation_prompt
+                    benchmark = profile.visual_reference.get("video_benchmark", {}) if profile else {}
+                    benchmark_report = None
+                    benchmark_frame_paths: list[str] = []
+                    if requirement.character_id == "aathirai" and isinstance(benchmark, dict):
+                        benchmark_path = str(benchmark.get("asset_path", "")).strip()
+                        if benchmark_path:
+                            project_root = Path(__file__).resolve().parents[2]
+                            benchmark_file = Path(benchmark_path)
+                            if not benchmark_file.is_absolute():
+                                benchmark_file = project_root / benchmark_file
+                            benchmark_report = extract_benchmark_frames(
+                                benchmark_file,
+                                root / "character-references" / "aathirai" / "benchmark-frames",
+                            )
+                            benchmark_reports["aathirai"] = benchmark_report.to_dict()
+                            benchmark_frame_paths = list(benchmark_report.frame_paths)
+                            reference_prompt += (
+                                " Match the creator-selected first Google Flow video benchmark "
+                                "for cinematic 3D anime rendering, face presentation, natural "
+                                "acting, lighting and atmosphere. Hair canon overrides any "
+                                "ambiguous reference: exactly one single long black braid, "
+                                "one continuous plait; never twin braids or multiple plaits."
+                            )
+                    combined_reference_images = (
+                        ([reference_path] if reference_exists else []) + benchmark_frame_paths
+                    )
                     reference_job = {
                         "character_id": requirement.character_id,
                         "canonical_name": consistency_spec.canonical_name,
@@ -186,6 +214,8 @@ class VisualAssetEngine:
                         "style": "cinematic 3D anime horror; natural young-adult proportions",
                         "aspect_ratio": "9:16",
                         "identity_anchors": list(consistency_spec.immutable_anchors),
+                        "visual_benchmark": benchmark_report.to_dict() if benchmark_report else None,
+                        "reference_frames": benchmark_frame_paths,
                         "reuse_policy": "Generate once per character identity; reuse the same master reference for all shots and episodes.",
                         "human_review_required": False,
                     }
@@ -200,7 +230,7 @@ class VisualAssetEngine:
                         "aspect_ratio": "9:16",
                         "prompt": reference_prompt,
                         "negative_prompt": consistency_spec.negative_prompt,
-                        "reference_images": [reference_path] if reference_exists else [],
+                        "reference_images": combined_reference_images,
                         "reference_generation_required": not reference_exists,
                         "reference_generation_job": reference_job,
                         "human_review_required": False,
@@ -244,9 +274,11 @@ class VisualAssetEngine:
                 "human_review_required": False,
                 "assets": prompt_briefs,
                 "character_reference_jobs": character_reference_jobs,
+                "character_visual_benchmarks": benchmark_reports,
                 "limitations": [
                     "SVG files in this directory are placeholders, not final cinematic artwork.",
                     "Character reference jobs are queued as provider-neutral instructions; an image-generation provider must be connected to create the PNG files.",
+                    "Video benchmark frames are extracted locally with FFmpeg when the MP4 and executable are available; otherwise the report records the missing prerequisite without failing planning.",
                     "New character reference sheets are marked for automatic generation and do not create an intermediate human approval gate.",
                 ],
             }, ensure_ascii=False, indent=2) + "\n",
