@@ -61,6 +61,18 @@ class GoogleFlowCLIProvider:
         )
         payload = package.to_dict()
         payload["provider"] = self.provider_id
+        # Replace legacy Kling-only metadata inherited from the shared shot builder.
+        # Google Flow controls and credit costs are account-specific; never advertise
+        # Kling settings or imply that a particular duration is available.
+        payload["suggested_settings"] = {
+            "mode": "image_to_video",
+            "aspect_ratio": "9:16",
+            "sound_generation": False,
+            "note": (
+                "Google Flow image-to-video. Check the current model, duration options, "
+                "credit quote, and commercial-use terms in Flow before each generation."
+            ),
+        }
         payload["provider_notes"] = {
             "client": "gflow-cli",
             "support_status": "unofficial third-party browser automation; not a Google API",
