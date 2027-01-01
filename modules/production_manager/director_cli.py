@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 
 from modules.director.core import DirectorCore, OfflineConceptProvider
 from modules.director.asset_manager import AssetProductionManager
@@ -10,6 +11,7 @@ from modules.director.visual_asset_engine import VisualAssetEngine
 from modules.director.memory import DirectorMemory
 from modules.director.ollama_provider import OllamaCreativeProvider
 from modules.director.api_provider import OpenAICompatibleProvider
+from modules.director.openai_responses_provider import OpenAIResponsesCreativeProvider
 from modules.director.orchestrator import AutonomousProductionOrchestrator
 from modules.director.character_profiles import load_character_profile
 from modules.director.screenplay_engine import OfflineScreenplayProvider, ScreenplayEngine
@@ -19,7 +21,7 @@ from modules.production_manager.store import ProductionStore
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Autonomously create and record a Tamil-first AI Director planning run.")
-    parser.add_argument("--provider", choices=("offline", "ollama", "api"), default="ollama")
+    parser.add_argument("--provider", choices=("offline", "ollama", "api", "openai"), default="openai")
     parser.add_argument("--model", default="qwen2.5:3b")
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     parser.add_argument("--character", default="aathirai")
@@ -31,6 +33,14 @@ def main() -> int:
     memory = DirectorMemory(args.memory_database)
     if args.provider == "ollama":
         provider = OllamaCreativeProvider(model=args.model, base_url=args.ollama_url)
+        screenplay_provider = provider
+    elif args.provider == "openai":
+        if os.getenv("OPENAI_ALLOW_PAID_USAGE", "").strip().lower() != "true":
+            raise SystemExit(
+                "OpenAI API calls may incur charges. Set OPENAI_ALLOW_PAID_USAGE=true "
+                "only after you explicitly approve API spending."
+            )
+        provider = OpenAIResponsesCreativeProvider()
         screenplay_provider = provider
     elif args.provider == "api":
         provider = OpenAICompatibleProvider()
