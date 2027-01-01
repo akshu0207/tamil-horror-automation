@@ -35,7 +35,7 @@ The offline provider is useful for smoke tests, but it is a deterministic develo
 Use Aathirai as the canonical lead. The Director autonomously creates the supporting cast and their character bibles.
 
 ```powershell
-python -m modules.production_manager.director_cli --provider ollama --character aathirai
+$env:OPENAI_API_KEY = "YOUR_API_KEY"\n$env:OPENAI_ALLOW_PAID_USAGE = "true"\n$env:OPENAI_MODEL = "gpt-6.3-astra"\npython -m modules.production_manager.director_cli --provider openai --character aathirai
 ```
 
 The command prints:
@@ -74,4 +74,4 @@ Only review the completed MP4s. No manual script, dialogue, character, shot, or 
 python -m pytest -q
 ```
 
-The test suite covers the offline planning and production contracts. A green test suite does not prove that a local Ollama model, Edge TTS network access, Kling website generation, or a real-world monetized-use license is available; those are environment/provider checks.
+The test suite covers offline planning, provider contracts and production workflows. A green test suite does not prove that OpenAI API access/credits, a local Ollama model, Edge TTS network access, Kling website generation, or a real-world monetized-use license is available; those are environment/provider checks.
