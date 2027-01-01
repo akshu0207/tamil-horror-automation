@@ -1,7 +1,7 @@
-"""Deterministic import of manually downloaded Kling clips into an episode workspace.
+"""Deterministic import of manually downloaded animation clips by exact shot ID.
 
-The importer never logs into Kling or spends credits. It matches files only by
-explicit shot IDs so clips are never silently assigned to the wrong scene.
+The importer never logs into a provider or spends credits. It matches files
+only by explicit shot IDs so clips are never silently assigned to the wrong scene.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def _load_package(path: str | Path) -> dict[str, Any]:
     except FileNotFoundError:
         raise
     except json.JSONDecodeError as exc:
-        raise ValueError(f"Kling package is not valid JSON: {package_path}") from exc
+        raise ValueError(f"animation package is not valid JSON: {package_path}") from exc
     if not isinstance(package, dict) or not isinstance(package.get("shots"), list):
         raise ValueError("Kling package must contain a shots array.")
     if not package["shots"]:
@@ -39,11 +39,13 @@ def _shot_id(value: Any) -> str:
     return shot_id
 
 
-def import_kling_clips(
+def import_video_clips(
     package_path: str | Path,
-    inbox_directory: str | Path = "input/kling",
+    inbox_directory: str | Path = "input/flow",
     output_directory: str | Path = "output/assets/clips",
     manifest_path: str | Path = "output/production/clip-manifest.json",
+    *,
+    provider: str = "google_flow",
 ) -> dict[str, Any]:
     """Match downloaded files to package shots and write an explicit import manifest.
 
@@ -56,12 +58,12 @@ def import_kling_clips(
     output = Path(output_directory).expanduser()
     manifest_file = Path(manifest_path).expanduser()
     if not inbox.is_dir():
-        raise FileNotFoundError(f"Kling download inbox does not exist: {inbox}")
+        raise FileNotFoundError(f"animation download inbox does not exist: {inbox}")
 
     shot_specs: dict[str, dict[str, Any]] = {}
     for item in package["shots"]:
         if not isinstance(item, dict):
-            raise ValueError("Every Kling shot entry must be an object.")
+            raise ValueError("Every animation shot entry must be an object.")
         shot_id = _shot_id(item.get("shot_id"))
         if shot_id in shot_specs:
             raise ValueError(f"Duplicate shot_id in Kling package: {shot_id}")
@@ -114,7 +116,7 @@ def import_kling_clips(
     manifest = {
         "schema_version": 1,
         "episode_id": package["episode_id"],
-        "provider": "kling_manual_import",
+        "provider": f"{provider}_import",
         "package_path": str(Path(package_path).expanduser()),
         "inbox_directory": str(inbox.resolve()),
         "output_directory": str(output.resolve()),
@@ -139,14 +141,14 @@ def import_kling_clips(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Import manually downloaded Kling clips by exact AI Director shot IDs."
+        description="Import manually downloaded animation clips by exact AI Director shot IDs."
     )
-    parser.add_argument("--package", required=True, help="AI Director Kling package JSON")
-    parser.add_argument("--inbox", default="input/kling", help="Folder containing downloaded Kling clips")
+    parser.add_argument("--package", required=True, help="AI Director animation package JSON")
+    parser.add_argument("--inbox", default="input/flow", help="Folder containing downloaded animation clips")
     parser.add_argument("--output", default="output/assets/clips", help="Managed clip destination")
     parser.add_argument("--manifest", default="output/production/clip-manifest.json")
     args = parser.parse_args()
-    result = import_kling_clips(args.package, args.inbox, args.output, args.manifest)
+    result = import_video_clips(args.package, args.inbox, args.output, args.manifest)
     print(f"Imported: {len(result['clips'])}")
     print(f"Missing shots: {len(result['missing_shot_ids'])}")
     print(f"Ambiguous shots: {len(result['ambiguous_shots'])}")
@@ -154,5 +156,5 @@ def main() -> int:
     return 0 if result["ready_for_assembly"] else 2
 
 
-if __name__ == "__main__":
+\n\ndef import_kling_clips(\n    package_path: str | Path,\n    inbox_directory: str | Path = "input/kling",\n    output_directory: str | Path = "output/assets/clips",\n    manifest_path: str | Path = "output/production/clip-manifest.json",\n) -> dict[str, Any]:\n    """Backward-compatible wrapper for historical Kling package imports."""\n    return import_video_clips(\n        package_path, inbox_directory, output_directory, manifest_path, provider="kling_manual"\n    )\n\n\nif __name__ == "__main__":
     raise SystemExit(main())
