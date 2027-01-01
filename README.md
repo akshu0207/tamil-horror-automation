@@ -22,21 +22,39 @@ py -3.12 -m venv .venv
 python -m pip install -r requirements-dev.txt
 ```
 
-For AI-generated story and screenplay content, run a local Ollama server and install the configured model:
+The deterministic offline provider is available for development and tests:
 
 ```powershell
-ollama pull qwen2.5:3b
+python -m modules.production_manager.director_cli --provider offline --character aathirai
 ```
 
-The offline provider is useful for smoke tests, but it is a deterministic development provider and should not be treated as the final creative director.
+## OpenAI creative provider (paid API; opt-in only)
+
+The default creative model is `gpt-6.2-sol`. ChatGPT subscription access does not include API credits; API usage is billed separately. The repository does not send a request until the API key is configured and the explicit paid-usage opt-in is enabled.
+
+```powershell
+$env:OPENAI_API_KEY = "YOUR_API_KEY"
+$env:OPENAI_ALLOW_PAID_USAGE = "true"
+$env:OPENAI_MODEL = "gpt-6.2-sol"
+$env:OPENAI_MONTHLY_BUDGET_USD = "5.00"
+$env:OPENAI_MAX_OUTPUT_TOKENS = "12000"
+python -m modules.production_manager.director_cli --provider openai --character aathirai
+```
+
+Budget safeguards:
+- Local monthly usage ledger: `data/openai_usage.sqlite3`.
+- Default application budget: USD $5.00 per UTC calendar month (roughly the agreed ₹500 ceiling before any taxes or currency/payment charges; exchange rates vary).
+- Every request is preflighted using a deliberately conservative UTF-8 byte-count input estimate plus the configured maximum output tokens.
+- Actual API token usage is recorded after each response; if usage metadata is missing, the ledger records the conservative estimate.
+- Requests for models without a configured, verified standard price are blocked.
+- The output limit defaults to 12,000 tokens per request.
+- This local guard is a safety layer, not an exact invoice or a substitute for setting a hard monthly spend limit in the OpenAI Platform. It is intended for the project's sequential CLI workflow; do not run multiple concurrent paid CLI processes against the same budget.
+
+The model's current standard short-context rates are maintained in `modules/director/usage_budget.py`. Verify current pricing before changing them: https://developers.openai.com/api/docs/pricing
 
 ## Prepare the first pilot
 
-Use Aathirai as the canonical lead. The Director autonomously creates the supporting cast and their character bibles.
-
-```powershell
-$env:OPENAI_API_KEY = "YOUR_API_KEY"\n$env:OPENAI_ALLOW_PAID_USAGE = "true"\n$env:OPENAI_MODEL = "gpt-6.3-astra"\npython -m modules.production_manager.director_cli --provider openai --character aathirai
-```
+Use Aathirai as the canonical lead. The Director autonomously creates the supporting cast and their character bibles. New characters do not require manual approval.
 
 The command prints:
 - the episode title and scene count;
@@ -44,7 +62,7 @@ The command prints:
 - the Kling package path under `output/kling`;
 - machine-stage results and any blockers.
 
-The existing Aathirai reference image is reused when present. New characters receive generated character bibles and reusable reference-generation briefs; they do not require manual character approval.
+The existing Aathirai reference image is reused when present.
 
 ## Generate the motion clips
 
@@ -74,4 +92,4 @@ Only review the completed MP4s. No manual script, dialogue, character, shot, or 
 python -m pytest -q
 ```
 
-The test suite covers offline planning, provider contracts and production workflows. A green test suite does not prove that OpenAI API access/credits, a local Ollama model, Edge TTS network access, Kling website generation, or a real-world monetized-use license is available; those are environment/provider checks.
+The test suite covers offline planning, provider contracts and production workflows. A green test suite does not prove that OpenAI API access/credits, Edge TTS network access, Kling website generation, or a real-world monetized-use license is available; those are environment/provider checks.
