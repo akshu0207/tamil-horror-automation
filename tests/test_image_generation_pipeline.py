@@ -1,0 +1,149 @@
+import json
+from pathlib import Path
+
+from modules.director.image_generation_pipeline import VisualImageGenerationPipeline
+from modules.director.image_provider import (
+    ImageGenerationResult,
+    ImageProviderRegistry,
+)
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"fake-png-payload"
+
+
+class FakeImageProvider:
+    provider_id = "fake-image"
+
+    def __init__(self, *, wrong_path=False, invalid_png=False):
+        self.requests = []
+        self.wrong_path = wrong_path
+        self.invalid_png = invalid_png
+
+    def generate(self, request):
+        self.requests.append(request)
+        target = request.output_path.with_name("wrong.png") if self.wrong_path else request.output_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"not-an-image" if self.invalid_png else PNG)
+        return ImageGenerationResult(
+            provider=self.provider_id,
+            status="completed",
+            output_path=target,
+            message="mock generation",
+        )
+
+
+def make_brief(path, *, reference=""):
+    assets = [{
+        "asset_key": "scene-001-environment",
+        "asset_type": "environment_visual",
+        "status": "prompt_ready",
+        "prompt": "A cinematic Tamil village street at night.",
+        "negative_prompt": "text, watermark",
+        "aspect_ratio": "9:16",
+        "reference_images": [],
+    }, {
+        "asset_key": "character-aathirai-visual",
+        "asset_type": "character_visual",
+        "character_id": "aathirai",
+        "status": "prompt_ready",
+        "prompt": "Preserve the canonical Aathirai identity.",
+        "negative_prompt": "identity drift, text",
+        "aspect_ratio": "9:16",
+        "reference_images": [reference] if reference else [],
+    }]
+    path.write_text(json.dumps({
+        "episode_id": "episode-image-test",
+        "assets": assets,
+    }, ensure_ascii=False), encoding="utf-8")
+
+
+def test_executes_visual_brief_and_writes_machine_readable_manifest(tmp_path):
+    brief = tmp_path / "visual-production-brief.json"
+    make_brief(brief)
+    provider = FakeImageProvider()
+    registry = ImageProviderRegistry()
+    registry.register(provider)
+
+    report = VisualImageGenerationPipeline(
+        registry, "fake-image", project_root=tmp_path,
+    ).run(brief)
+
+    assert report.success
+    assert len(report.completed) == 2
+    assert not report.failed
+    assert len(provider.requests) == 2
+    assert all(request.aspect_ratio == "9:16" for request in provider.requests)
+    assert all(Path(item.output_path).read_bytes().startswith(PNG) for item in report.completed)
+    manifest = json.loads(Path(report.manifest_path).read_text(encoding="utf-8"))
+    assert manifest["episode_id"] == "episode-image-test"
+    assert manifest["human_review_required"] is False
+    assert "licence determination" in manifest["rights_note"]
+
+
+def test_passes_existing_character_reference_to_provider(tmp_path):
+    reference = tmp_path / "aathirai-master.png"
+    reference.write_bytes(PNG)
+    brief = tmp_path / "visual-production-brief.json"
+    make_brief(brief, reference="aathirai-master.png")
+    provider = FakeImageProvider()
+    registry = ImageProviderRegistry()
+    registry.register(provider)
+
+    report = VisualImageGenerationPipeline(
+        registry, "fake-image", project_root=tmp_path,
+    ).run(brief)
+
+    assert report.success
+    character_request = next(
+        request for request in provider.requests
+        if request.asset_id == "character-aathirai-visual"
+    )
+    assert character_request.reference_images == (reference.resolve(),)
+
+
+def test_rejects_provider_output_outside_requested_path(tmp_path):
+    brief = tmp_path / "visual-production-brief.json"
+    make_brief(brief)
+    provider = FakeImageProvider(wrong_path=True)
+    registry = ImageProviderRegistry()
+    registry.register(provider)
+
+    report = VisualImageGenerationPipeline(
+        registry, "fake-image", project_root=tmp_path,
+    ).run(brief)
+
+    assert not report.success
+    assert len(report.failed) == 2
+    assert all("did not match" in item.message for item in report.failed)
+
+
+def test_rejects_non_png_provider_output(tmp_path):
+    brief = tmp_path / "visual-production-brief.json"
+    make_brief(brief)
+    provider = FakeImageProvider(invalid_png=True)
+    registry = ImageProviderRegistry()
+    registry.register(provider)
+
+    report = VisualImageGenerationPipeline(
+        registry, "fake-image", project_root=tmp_path,
+    ).run(brief)
+
+    assert not report.success
+    assert len(report.failed) == 2
+    assert all("not a valid PNG" in item.message for item in report.failed)
+
+
+def test_missing_reference_fails_closed_without_calling_provider(tmp_path):
+    brief = tmp_path / "visual-production-brief.json"
+    make_brief(brief, reference="missing-reference.png")
+    provider = FakeImageProvider()
+    registry = ImageProviderRegistry()
+    registry.register(provider)
+
+    report = VisualImageGenerationPipeline(
+        registry, "fake-image", project_root=tmp_path,
+    ).run(brief)
+
+    assert not report.success
+    assert len(provider.requests) == 1
+    assert any("does not exist" in item.message for item in report.failed)
