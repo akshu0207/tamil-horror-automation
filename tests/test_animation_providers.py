@@ -4,7 +4,7 @@ import pytest
 
 from modules.director.character_profiles import load_character_profile
 from modules.video_engine.jobs import AnimationJobStore
-from modules.video_engine.providers import AnimationProviderRegistry, AnimationRequest, KlingManualProvider
+from modules.video_engine.providers import (\n    AnimationProviderRegistry, AnimationRequest, GoogleFlowCLIProvider, KlingManualProvider,\n)
 
 
 def make_request(tmp_path, episode_id="provider-test", filename="provider-test.json"):
@@ -140,3 +140,52 @@ def test_manual_kling_provider_passes_all_character_profiles_to_package(tmp_path
     package = json.loads(job.artifact_path.read_text(encoding="utf-8"))
     assert package["shots"][0]["character_ids"] == ["aathirai", "mala-provider-test"]
     assert "mala-provider-test" in package["character_references"]
+
+
+
+def test_google_flow_provider_exports_guarded_commands_without_running_them(tmp_path):
+    import json
+
+    store = AnimationJobStore(tmp_path / "flow-jobs.sqlite3")
+    provider = GoogleFlowCLIProvider(
+        job_store=store, profile="flow-test", max_credits_per_clip=12
+    )
+    request = make_request(tmp_path, filename="flow-package.json")
+    job = provider.submit(request)
+
+    assert job.provider == "google_flow_cli"
+    assert job.status == "awaiting_manual_generation"
+    assert job.metadata["credits_spent"] == 0
+    assert job.metadata["max_credits_per_clip"] == 12
+    package = json.loads(job.artifact_path.read_text(encoding="utf-8"))
+    assert package["provider"] == "google_flow_cli"
+    assert len(package["commands"]) == 1
+    command = package["commands"][0]
+    argv = command["argv"]
+    assert argv[0:3] == ["gflow", "video", "i2v"]
+    assert "--max-credits" in argv
+    assert argv[argv.index("--max-credits") + 1] == "12"
+    assert "--profile" in argv
+    assert argv[argv.index("--profile") + 1] == "flow-test"
+    assert "--duration" not in argv
+    assert command["output_file"].endswith("village-walk.mp4")
+    assert "unofficial" in package["usage_note"].lower()
+    assert provider.get_status(job.job_id) == job
+
+
+def test_google_flow_provider_rejects_zero_credit_cap():
+    with pytest.raises(ValueError, match="at least 1"):
+        GoogleFlowCLIProvider(max_credits_per_clip=0)
+
+
+def test_google_flow_download_is_explicitly_manual(tmp_path):
+    provider = GoogleFlowCLIProvider(job_store=AnimationJobStore(tmp_path / "flow-jobs.sqlite3"))
+    job = provider.submit(make_request(tmp_path, filename="flow-package.json"))
+    with pytest.raises(NotImplementedError, match="do not download automatically"):
+        provider.download(job.job_id, tmp_path / "clip.mp4")
+
+
+def test_registry_registers_google_flow_and_keeps_legacy_kling_adapter():
+    registry = AnimationProviderRegistry.with_free_first_defaults()
+    assert isinstance(registry.get("GOOGLE_FLOW_CLI"), GoogleFlowCLIProvider)
+    assert isinstance(registry.get("KLING_MANUAL"), KlingManualProvider)
