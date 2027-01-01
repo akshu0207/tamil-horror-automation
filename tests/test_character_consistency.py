@@ -81,3 +81,18 @@ def test_reference_spec_is_serializable():
     assert payload["character_id"] == "aathirai"
     assert isinstance(payload["immutable_anchors"], tuple)
     assert payload["generation_prompt"]
+
+
+
+def test_aathirai_shot_prompt_uses_first_flow_benchmark_and_single_braid_canon():
+    profile = load_character_profile("aathirai")
+    engine = CharacterConsistencyEngine()
+    spec = engine.build_reference_spec(profile)
+    prompt = engine.build_shot_prompt(
+        profile, "She slowly turns toward the sound.", episode_id="episode-benchmark",
+    )
+
+    assert spec.reference_video_path == "assets/characters/aathirai/visual-benchmark-first-flow.mp4"
+    assert "creator-selected first Flow clip" in prompt
+    assert "exactly one single long black braid" in prompt
+    assert "never twin braids" in prompt
