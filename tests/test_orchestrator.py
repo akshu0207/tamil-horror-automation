@@ -163,6 +163,9 @@ def test_animation_export_maps_blueprint_to_persistent_kling_job(tmp_path):
     import json
     package = json.loads(job.artifact_path.read_text(encoding="utf-8"))
     assert len(package["shots"]) == sum(len(scene.shots) for scene in result.blueprint.scenes)
+    first_prompt = package["shots"][0]["prompt"]
+    assert first_prompt.count("CHARACTER ID LOCK:") == 1
+    assert first_prompt.count("SCENE ACTION:") == 1
 
 
 def test_animation_export_requires_canonical_character_profile(tmp_path):
