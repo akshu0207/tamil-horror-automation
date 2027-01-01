@@ -40,6 +40,7 @@ class CharacterReferenceSpec:
     generation_prompt: str
     negative_prompt: str
     reference_image_status: str
+    reference_video_path: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -71,6 +72,8 @@ class CharacterConsistencyEngine:
         anchors = tuple(item.strip() for item in anchors if item and item.strip())
         accessories = tuple(visual.get("accessories", []))
         outfit = visual.get("wardrobe", "")
+        benchmark = profile.visual_reference.get("video_benchmark", {})
+        benchmark_path = str(benchmark.get("asset_path", "")).strip() if isinstance(benchmark, dict) else ""
         generation_prompt = profile.visual_reference.get("generation_prompt", "").strip()
         if not generation_prompt:
             generation_prompt = self._fallback_reference_prompt(profile, anchors, outfit, accessories)
@@ -87,6 +90,7 @@ class CharacterConsistencyEngine:
             generation_prompt=generation_prompt,
             negative_prompt=negative_prompt,
             reference_image_status=profile.visual_reference.get("status", "pending"),
+            reference_video_path=benchmark_path,
         )
 
     @staticmethod
@@ -138,7 +142,20 @@ class CharacterConsistencyEngine:
             "body proportions and accessories across every shot. Do not redesign, age-shift, "
             "beautify, stylise differently, or substitute another character. "
             f"SCENE ACTION: {scene_description.strip()}.{variation_note} "
-            f"NEGATIVE CONSTRAINTS: {spec.negative_prompt}"
+            f"NEGATIVE CONSTRAINTS: {spec.negative_prompt} "
+            + (
+                f"VISUAL BENCHMARK: use the creator-selected first Flow clip at "
+                f"{spec.reference_video_path} as the preferred style, lighting, framing, "
+                "and natural-performance reference when the generation interface supports "
+                "video references. If it does not, use extracted frames from that clip "
+                "alongside the approved master image. "
+                if spec.reference_video_path else ""
+            )
+            + (
+                "HAIR CANON: exactly one single long black braid, one continuous plait; "
+                "never twin braids, two plaits, or multiple braids. "
+                if profile.character_id == "aathirai" else ""
+            )
         )
 
     def audit_shot_prompt(
