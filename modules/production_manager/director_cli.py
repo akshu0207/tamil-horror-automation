@@ -20,6 +20,9 @@ from modules.director.character_profiles import load_character_profile
 from modules.director.screenplay_engine import OfflineScreenplayProvider, ScreenplayEngine
 from modules.production_manager.recorder import ProductionRunRecorder
 from modules.production_manager.store import ProductionStore
+from modules.video_engine.providers import (
+    AnimationProviderRegistry, GoogleFlowCLIProvider, KlingManualProvider,
+)
 
 
 def main() -> int:
@@ -32,11 +35,21 @@ def main() -> int:
     parser.add_argument("--database", default="data/production.db")
     parser.add_argument("--output-directory", default="output/production")
     parser.add_argument(
+        "--animation-provider", choices=("google_flow_cli", "kling_manual"),
+        default="google_flow_cli",
+        help="Google Flow CLI exports guarded per-shot commands; it never executes them.",
+    )
+    parser.add_argument("--animation-output-directory", default="output/flow")
+    parser.add_argument("--flow-profile", default=os.getenv("TAMIL_HORROR_FLOW_PROFILE", "flow-test"))
+    parser.add_argument("--flow-max-credits-per-clip", type=int, default=12)
+    parser.add_argument(
         "--image-provider", choices=("none", "openai"), default="none",
         help="Optional still-image provider. OpenAI requires OPENAI_IMAGE_ALLOW_PAID_USAGE=true.",
     )
     parser.add_argument("--image-model", default=None)
     args = parser.parse_args()
+    if args.flow_max_credits_per_clip < 1:
+        parser.error("--flow-max-credits-per-clip must be at least 1.")
 
     memory = DirectorMemory(args.memory_database)
     if args.provider == "ollama":
@@ -60,12 +73,19 @@ def main() -> int:
     director = DirectorCore(memory, provider)
     asset_manager = AssetProductionManager("data/director_assets.sqlite3")
     visual_engine = VisualAssetEngine(asset_manager=asset_manager)
+    animation_registry = AnimationProviderRegistry()
+    animation_registry.register(GoogleFlowCLIProvider(
+        profile=args.flow_profile,
+        max_credits_per_clip=args.flow_max_credits_per_clip,
+    ))
+    animation_registry.register(KlingManualProvider())
     orchestrator = AutonomousProductionOrchestrator(
         director, ScreenplayEngine(screenplay_provider),
         lead_character_profile=profile, asset_manager=asset_manager,
         asset_base=".", visual_engine=visual_engine,
         visual_output_directory="output/assets/visuals",
-        animation_output_directory="output/kling",
+        animation_registry=animation_registry,
+        animation_output_directory=args.animation_output_directory,
     )
     run = orchestrator.run()
     print(f"Director status: {run.status}")
@@ -106,10 +126,12 @@ def main() -> int:
     print(f"Production artifact: {record['artifact_path']}")
     animation_job = None
     if run.blueprint is not None and run.review is not None and run.review.passed:
-        animation_job = orchestrator.prepare_animation(run)
+        animation_job = orchestrator.prepare_animation(run, provider_id=args.animation_provider)
     if animation_job is not None:
-        print(f"Kling package: {animation_job.artifact_path}")
-        print("Kling generation: manual website handoff; no credits were spent.")
+        print(f"Animation package: {animation_job.artifact_path}")
+        print(animation_job.message)
+        if args.animation_provider == "google_flow_cli":
+            print("Google Flow generation: commands prepared only; no Flow credits were spent.")
     if run.error:
         print(f"ERROR: {run.error}")
     for stage in run.stages:
