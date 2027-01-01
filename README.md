@@ -16,6 +16,12 @@ A Tamil-first autonomous horror production toolkit. The Director plans original 
 
 The first creator-selected Google Flow clip is the preferred style/performance benchmark for Aathirai. See [`assets/characters/aathirai/VIDEO_BENCHMARK.md`](assets/characters/aathirai/VIDEO_BENCHMARK.md) and the canonical character profile at `config/characters/aathirai.json`. The MP4 belongs at `assets/characters/aathirai/visual-benchmark-first-flow.mp4`; it must be copied there locally after downloading the original clip.
 
+## Visual quality control
+
+The visual asset pipeline now includes deterministic technical checks for rendered image files: image readability, vertical 9:16 framing, minimum resolution, exposure extremes, edge-detail/sharpness heuristics, and near-duplicate frames. Results are embedded in `visual-production-brief.json` and returned in the visual production report.
+
+A report of `no_images_to_check` means no rendered image files were available; it is not a pass. A `review_required` result flags technical issues for regeneration or review. Semantic identity checks (face, hairstyle, outfit, and Aathirai's single braid) remain explicitly `not_assessed` by this deterministic layer; they require a vision-capable reviewer and are never falsely reported as passed.
+
 ## Aathirai visual identity lock
 
 The Director now carries Aathirai's canonical identity constraints into every exported animation shot. Her permanent hair rule is **one single long black braid**; ambiguous image references never override that written rule. Shot prompts also identify the first creator-selected Google Flow MP4 as the preferred style/performance benchmark.
