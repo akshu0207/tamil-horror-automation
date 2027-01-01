@@ -12,6 +12,9 @@ from modules.director.memory import DirectorMemory
 from modules.director.ollama_provider import OllamaCreativeProvider
 from modules.director.api_provider import OpenAICompatibleProvider
 from modules.director.openai_responses_provider import OpenAIResponsesCreativeProvider
+from modules.director.image_provider import ImageProviderRegistry
+from modules.director.image_generation_pipeline import VisualImageGenerationPipeline
+from modules.director.openai_image_provider import OpenAIImageProvider
 from modules.director.orchestrator import AutonomousProductionOrchestrator
 from modules.director.character_profiles import load_character_profile
 from modules.director.screenplay_engine import OfflineScreenplayProvider, ScreenplayEngine
@@ -28,6 +31,11 @@ def main() -> int:
     parser.add_argument("--memory-database", default="data/director_memory.sqlite3")
     parser.add_argument("--database", default="data/production.db")
     parser.add_argument("--output-directory", default="output/production")
+    parser.add_argument(
+        "--image-provider", choices=("none", "openai"), default="none",
+        help="Optional still-image provider. OpenAI requires OPENAI_IMAGE_ALLOW_PAID_USAGE=true.",
+    )
+    parser.add_argument("--image-model", default=None)
     args = parser.parse_args()
 
     memory = DirectorMemory(args.memory_database)
@@ -73,6 +81,24 @@ def main() -> int:
             print(f"{stage.name}: {stage.status} — {stage.detail}")
         return 1
 
+    image_report = None
+    if args.image_provider == "openai":
+        image_registry = ImageProviderRegistry()
+        image_registry.register(OpenAIImageProvider(model=args.image_model))
+        visual_brief = "output/assets/visuals/visual-production-brief.json"
+        image_report = VisualImageGenerationPipeline(
+            image_registry, "openai-image", project_root=".",
+        ).run(
+            visual_brief,
+            output_directory="output/assets/generated-images",
+        )
+        print(
+            "Image generation: "
+            f"{len(image_report.completed)} completed, "
+            f"{len(image_report.failed)} failed, "
+            f"{len(image_report.skipped)} skipped."
+        )
+        print(f"Image manifest: {image_report.manifest_path}")
     record = ProductionRunRecorder(
         ProductionStore(args.database), args.output_directory
     ).record(run)
@@ -88,6 +114,8 @@ def main() -> int:
         print(f"ERROR: {run.error}")
     for stage in run.stages:
         print(f"{stage.name}: {stage.status} — {stage.detail}")
+    if image_report is not None and not image_report.success:
+        return 1
     return 0 if run.status != "failed" else 1
 
 
