@@ -75,7 +75,7 @@ def test_flow_provider_rejects_unknown_job(tmp_path):
 def test_registry_exposes_google_flow_only_and_rejects_unknown():
     registry = AnimationProviderRegistry.with_free_first_defaults()
     with pytest.raises(KeyError, match="not registered"):
-        registry.get("kling_manual")
+        registry.get("unknown_provider")
 
 
 def test_registry_rejects_duplicate_provider_ids():
