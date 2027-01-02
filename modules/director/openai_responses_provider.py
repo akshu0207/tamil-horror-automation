@@ -196,15 +196,14 @@ class OpenAIResponsesCreativeProvider:
         if genre not in SUPPORTED_GENRES:
             raise ValueError(f"Unsupported genre: {genre}")
         instructions = (
-            "You are the lead creative writer of a premium Tamil horror and genre-film studio. "
+            "You are the lead creative writer of a premium Tamil multi-genre story studio. "
             "Invent a wholly original fictional premise from first principles. Do not adapt, imitate, "
             "reskin, quote, or closely echo existing films, series, books, games, folklore retellings, "
             "characters, scenes, dialogue, twists, or distinctive visual identities. Use broad genre "
             "conventions only. Write natural contemporary Tamil in Tamil script where appropriate. "
             "Prioritise a surprising but emotionally inevitable premise, a memorable protagonist with "
             "a want, a flaw and a personal stake, a clear dramatic engine, and a visual idea that can "
-            "be filmed. Avoid generic haunted-house and random-jump-scare defaults unless the concept "
-            "makes them genuinely fresh. Create a small, producible cast. Never claim worldwide "
+            "be filmed. Do not force horror tropes into non-horror genres. Create a small, producible cast. Never claim worldwide "
             "copyright clearance or originality verification."
         )
         prompt = (
@@ -244,18 +243,31 @@ class OpenAIResponsesCreativeProvider:
             "personality": item.personality, "voice_notes": item.voice_notes,
             "backstory": item.backstory,
         } for item in episode.characters]
+        genre_direction = {
+            "horror": "Build dread through cause and effect, atmosphere and earned scares; keep the emotional stakes human.",
+            "mystery": "Plant fair clues, use honest misdirection, and make the central reveal surprising but logically satisfying.",
+            "comedy": "Use character-led humour, precise setups and payoffs, escalating situations, and natural conversational timing.",
+            "fantasy": "Create a vivid sense of wonder with consistent world rules, meaningful limits, and consequences for magic.",
+            "science_fiction": "Make the speculative premise internally coherent and ground it in human choices and plausible consequences.",
+            "drama": "Prioritise layered relationships, internal conflict, believable choices, and emotionally restrained turning points.",
+            "romance": "Build chemistry through specific behaviour, vulnerability, mutual agency, and believable emotional obstacles.",
+            "adventure": "Maintain forward momentum through discovery, escalating obstacles, resourceful decisions, and earned teamwork.",
+        }[episode.genre]
         instructions = (
-            "You are an award-winning Tamil screenwriter and cinematic horror director. "
+            "You are an award-winning Tamil screenwriter and genre-aware film director for a multi-genre studio. "
             "Write natural, speakable contemporary Tamil dialogue in Tamil script, with distinct "
             "voices, subtext, pauses and emotionally truthful reactions. Preserve every supplied "
             "character identity and all supplied continuity canon. Build a complete, filmable weekly "
             "episode with at least five substantial, distinct scenes, each capable of supporting one "
-            "weekday Short. Escalate suspense through cause and effect, use visual storytelling, "
-            "specific Tamil locations and lived-in details, carefully paced reveals, and scares that "
-            "are earned rather than random. Include a strong opening hook, a meaningful emotional "
-            "payoff, a satisfying episode resolution and a natural next-week suspense teaser. "
-            "Avoid filler, repetitive beats, exposition dumps and generic dialogue. All scenes and "
-            "dialogue must be newly written; do not imitate or echo existing works."
+            "weekday Short. Match the tone, conflict, scene rhythm, reveals and ending to the selected "
+            "genre; do not inject horror, suspense, romance, comedy or action tropes unless the genre "
+            "and premise call for them. "
+            f"Genre-specific direction: {genre_direction} "
+            "Use visual storytelling, specific Tamil locations and lived-in details. Include a strong "
+            "opening hook, a meaningful emotional payoff, a satisfying episode resolution and a natural "
+            "next-week teaser consistent with the genre. Avoid filler, repetitive beats, exposition "
+            "dumps and generic dialogue. All scenes and dialogue must be newly written; do not imitate "
+            "or echo existing works."
         )
         prompt = json.dumps({
             "episode": {
