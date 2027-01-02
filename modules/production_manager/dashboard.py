@@ -52,6 +52,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <div class="top"><div><div class="eyebrow">ஆதிரை · AI HORROR CHANNEL</div><h1>Creator Studio</h1><p class="sub">Your releases, final approvals, audience performance and what the Director plans next.</p></div><div class="pill">YOU HAVE THE FINAL SAY</div></div>
 <div class="grid" id="metrics"><div class="card">Loading production data…</div></div>
 <section class="card section"><h2>Creator overview</h2><div id="creatorOverview" class="muted">Loading release decisions…</div></section><section class="card section"><h2>Finished videos · your final review</h2><p class="muted">Approve or reject completed videos here. Approval does not automatically publish anything.</p><div id="creatorReviews" class="muted">No videos waiting for review.</div></section>
+<section class="card section" id="reworkQueue"><h2>Director rework queue</h2><p class="muted">Your rejection feedback is preserved here. Rework must produce a new complete video and return it to your review queue.</p><div id="reworkRequests" class="muted">No rework requests yet.</div></section>
 <section class="card section"><h2>AI release roadmap · planned dates</h2><div id="schedule" class="muted">No releases planned yet.</div></section>
 <div class="cols section">
 <section class="card"><h2>Create a weekly release plan</h2>
@@ -122,7 +123,9 @@ el('metrics').innerHTML=[
 ['Published videos',d.youtube.videos_stored],['Awaiting your review',d.reviews.filter(x=>x.status==='pending').length],['Approved by you',d.reviews.filter(x=>x.status==='approved').length],['Rejected by you',d.reviews.filter(x=>x.status==='rejected').length]
 ].map(([k,v])=>'<div class="card"><div class="muted">'+k+'</div><div class="metric">'+v+'</div></div>').join('');
 const decisions=d.reviews.filter(x=>x.status!=='pending');el('creatorOverview').innerHTML='<div>'+decisions.length+' decisions recorded · '+d.reviews.filter(x=>x.status==='approved').length+' approved · '+d.reviews.filter(x=>x.status==='rejected').length+' rejected.</div><small>Review history is stored locally. Published status comes from YouTube sync.</small>';
-const reviews=d.reviews||[];el('creatorReviews').innerHTML=reviews.filter(x=>x.status==='pending').map(x=>'<div class="event"><strong>'+safe(x.title)+' · '+safe(x.status)+'</strong><small>'+safe(x.content_key)+' · '+safe(x.submitted_at)+'</small>'+(x.video_available?'<video controls preload="metadata" style="width:100%;max-height:440px;background:#05080e" src="/api/reviews/'+x.id+'/video"></video>':'<div class="muted">Video file unavailable.</div>')+(x.thumbnail_available?'<img alt="Thumbnail" style="max-width:180px" src="/api/reviews/'+x.id+'/thumbnail">':'')+'<div>Rights: '+safe(x.rights_status)+' · AI checks: '+safe(JSON.stringify(x.ai_checks))+'</div><label>Decision note</label><input id="review-note-'+x.id+'" placeholder="Approval note or required corrections"><button data-review-id="'+x.id+'" data-approved="true">Approve for publishing</button><button data-review-id="'+x.id+'" data-approved="false">Reject / send back</button></div>').join('')||'<div class="empty">No finished videos waiting for review.</div>';el('creatorReviews').innerHTML+=reviews.filter(x=>x.status!=='pending').map(x=>'<div class="event"><strong>'+safe(x.title)+' · '+safe(x.status)+'</strong><small>'+safe(x.decision_at)+' · '+safe(x.decision_note)+'</small></div>').join('');const b=d.latest_budget; if(b){el('metrics').innerHTML+='<div class="card" style="grid-column:1/-1"><div class="muted">Latest manually verified Google Flow balance</div><div class="metric">'+b.credits_granted+' credits</div><div class="muted">'+b.month+' · expires '+(b.credits_expire_on||'not recorded')+' · reserve '+b.reserve_percent+'%</div></div>'}
+const reviews=d.reviews||[];el('creatorReviews').innerHTML=reviews.filter(x=>x.status==='pending').map(x=>'<div class="event"><strong>'+safe(x.title)+' · '+safe(x.status)+'</strong><small>'+safe(x.content_key)+' · '+safe(x.submitted_at)+'</small>'+(x.video_available?'<video controls preload="metadata" style="width:100%;max-height:440px;background:#05080e" src="/api/reviews/'+x.id+'/video"></video>':'<div class="muted">Video file unavailable.</div>')+(x.thumbnail_available?'<img alt="Thumbnail" style="max-width:180px" src="/api/reviews/'+x.id+'/thumbnail">':'')+'<div>Rights: '+safe(x.rights_status)+' · AI checks: '+safe(JSON.stringify(x.ai_checks))+'</div><label>Decision note</label><input id="review-note-'+x.id+'" placeholder="Approval note or required corrections"><button data-review-id="'+x.id+'" data-approved="true">Approve for publishing</button><button data-review-id="'+x.id+'" data-approved="false">Reject / send back</button></div>').join('')||'<div class="empty">No finished videos waiting for review.</div>';el('creatorReviews').innerHTML+=reviews.filter(x=>x.status!=='pending').map(x=>'<div class="event"><strong>'+safe(x.title)+' · '+safe(x.status)+'</strong><small>'+safe(x.decision_at)+' · '+safe(x.decision_note)+'</small></div>').join('');
+el('reworkRequests').innerHTML=(d.rework_requests||[]).map(x=>'<div class="event"><strong>'+safe(x.title)+' · '+safe(x.status)+'</strong><small>Request #'+x.id+' · '+safe(x.created_at)+'</small><div><strong>Your feedback:</strong> '+safe(x.feedback)+'</div>'+(x.error?'<div class="muted">Worker error: '+safe(x.error)+'</div>':'')+(x.result_review_id?'<div class="muted">New review item: #'+x.result_review_id+'</div>':'')+'</div>').join('')||'<div class="empty">No rework requests yet.</div>';
+const b=d.latest_budget; if(b){el('metrics').innerHTML+='<div class="card" style="grid-column:1/-1"><div class="muted">Latest manually verified Google Flow balance</div><div class="metric">'+b.credits_granted+' credits</div><div class="muted">'+b.month+' · expires '+(b.credits_expire_on||'not recorded')+' · reserve '+b.reserve_percent+'%</div></div>'}
 el('schedule').innerHTML=d.content_schedule.length?d.content_schedule.map(item=>'<div class="event"><strong>'+safe(item.publish_date||'Date not set')+' · '+safe(item.content_type)+' · '+safe(item.title)+'</strong><small>'+safe(item.episode_key)+' · '+safe(item.status)+' · footage '+safe(item.source_footage_group)+'</small></div>').join(''):'<div class="empty">No releases planned yet.</div>';
 el('assetEpisode').innerHTML=d.episodes.length?d.episodes.map(ep=>'<option value="'+ep.id+'">'+safe(ep.episode_key)+' · '+safe(ep.title)+'</option>').join(''):'<option value="">Create an episode first</option>';
 el('approvalList').innerHTML=d.approvals.length?d.approvals.map(a=>'<div class="event"><strong>'+safe(a.action_type)+' · '+safe(a.target_key)+' · '+safe(a.status)+'</strong>'+(a.status==='pending'?'<button type="button" data-approval="approve" data-kind="'+safe(a.action_type)+'" data-target="'+safe(a.target_key)+'">Approve</button> <button type="button" data-approval="reject" data-kind="'+safe(a.action_type)+'" data-target="'+safe(a.target_key)+'">Reject</button>':'')+'</div>').join(''):'<div class="empty">No approval requests yet.</div>';
@@ -148,6 +151,7 @@ def build_dashboard_payload(store: ProductionStore) -> dict[str, Any]:
     payload = store.dashboard_snapshot()
     payload['youtube'] = YouTubeSyncStore(store.database).dashboard_summary()
     payload['reviews'] = CreatorStudioStore(store.database).list_reviews()
+    payload['rework_requests'] = CreatorStudioStore(store.database).list_rework_requests()
     return payload
 
 
@@ -220,7 +224,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
-        if path not in {"/api/releases", "/api/budget", "/api/assets", "/api/approvals", "/api/approval-decision", "/api/publishing-pack", "/api/reviews", "/api/review-decision"}:
+        if path not in {"/api/releases", "/api/budget", "/api/assets", "/api/approvals", "/api/approval-decision", "/api/publishing-pack", "/api/reviews", "/api/review-decision", "/api/rework-requests"}:
             self._send(404, {"error": "Not found"})
             return
         try:
@@ -239,9 +243,26 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 )
                 self._send(201, {"review_id": review_id, "status": "pending"})
             elif path == "/api/review-decision":
-                if not isinstance(data.get("approved"), bool): raise ValueError("approved must be true or false.")
-                CreatorStudioStore(self.store.database).decide(int(data.get("review_id", 0)), approved=data["approved"], note=str(data.get("note", "")))
-                self._send(200, {"status": "approved" if data["approved"] else "rejected"})
+                if not isinstance(data.get("approved"), bool):
+                    raise ValueError("approved must be true or false.")
+                review_store = CreatorStudioStore(self.store.database)
+                note = str(data.get("note", "")).strip()
+                if not data["approved"] and not note:
+                    raise ValueError("Please describe what needs to be corrected before rejecting.")
+                review_id = int(data.get("review_id", 0))
+                review_store.decide(review_id, approved=data["approved"], note=note)
+                rework_id = None
+                if not data["approved"]:
+                    rework_id = review_store.request_rework(review_id, feedback=note)
+                self._send(200, {
+                    "status": "approved" if data["approved"] else "rejected",
+                    "rework_request_id": rework_id,
+                    "rework_status": "queued" if rework_id else None,
+                })
+            elif path == "/api/rework-requests":
+                self._send(200, {
+                    "rework_requests": CreatorStudioStore(self.store.database).list_rework_requests()
+                })
             elif path == "/api/publishing-pack":
                 pack = build_publishing_pack(
                     title=str(data.get("title", "")), synopsis=str(data.get("synopsis", "")),
