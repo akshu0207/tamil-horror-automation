@@ -123,7 +123,9 @@ class CharacterConsistencyEngine:
         spec = self.build_reference_spec(profile)
         # Normalize this recurring typo at the final prompt boundary so malformed
         # upstream profile text cannot leak into generated shot instructions.
-        style = spec.style.replace("prroportionss", "proportions").replace("prroportions", "proportions")
+        style = (spec.style.replace("reestrained", "restrained")
+                 .replace("prroportionss", "proportions")
+                 .replace("prroportions", "proportions"))
         outfit = spec.canonical_outfit
         variation_note = ""
         if variation is not None:
