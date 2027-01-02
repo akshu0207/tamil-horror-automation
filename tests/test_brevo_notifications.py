@@ -77,6 +77,7 @@ def test_send_email_brevo_does_not_leak_credentials_on_auth_failure(monkeypatch)
 
     monkeypatch.setenv("BREVO_SMTP_LOGIN", "smtp-login")
     monkeypatch.setenv("BREVO_SMTP_KEY", "very-secret-smtp-key")
+    monkeypatch.setenv("BREVO_SENDER_EMAIL", "kadhoviyam@gmail.com")
 
     class BadSMTP(FakeSMTP):
         def login(self, username, password):
