@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from modules.production_manager.store import ProductionStore
 from modules.production_manager.youtube_api import build_upload_service, upload_approved_video
+from modules.production_manager.policy_gate import validate_upload_policy
 
 
 def main() -> int:
@@ -27,9 +28,11 @@ def main() -> int:
     metadata=json.loads(metadata_path.read_text(encoding="utf-8"))
     if not isinstance(metadata,dict):
         parser.error("Metadata JSON must be an object.")
-    made_for_kids=metadata.get("made_for_kids")
-    if not isinstance(made_for_kids,bool):
-        parser.error("Metadata JSON must explicitly set made_for_kids to true or false after review.")
+    try:
+        policy_result=validate_upload_policy(metadata)
+    except ValueError as exc:
+        parser.error(str(exc))
+    made_for_kids=policy_result["made_for_kids"]
     youtube=build_upload_service(args.client_secrets,args.token_file)
     if store.approval_status("youtube_upload",args.content_key)!="approved":
         parser.error("Upload blocked: approval changed while OAuth was being prepared.")
