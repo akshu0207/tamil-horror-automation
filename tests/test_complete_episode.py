@@ -151,6 +151,10 @@ def test_finalizer_waits_for_truthful_rights_metadata_then_requests_final_review
     reviews = CreatorStudioStore(tmp_path / "production.db").list_reviews()
     assert len(reviews) == 6
     assert all(item["status"] == "pending" and item["video_available"] for item in reviews)
+    checklist = reviews[0]["ai_checks"]["youtube_policy_checklist"]
+    assert checklist["status"] == "review_required"
+    assert checklist["checks"]["ai_disclosure"] == "pending"
+    assert checklist["checks"]["made_for_kids"] is None
     assert {item["content_key"] for item in reviews} == {f"{episode_id}-short-{n:02d}" for n in range(1, 6)} | {f"{episode_id}-weekend-compilation"}
     store = ProductionStore(tmp_path / "production.db")
     assert store.approval_status("youtube_upload", "episode-finalize-001-short-01") == "pending"
