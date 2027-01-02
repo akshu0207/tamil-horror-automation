@@ -106,3 +106,27 @@ def test_outbox_prefers_smtp_when_app_password_is_configured(tmp_path, monkeypat
     assert captured["recipient"] == "kadhoviyam@gmail.com"
     assert captured["subject"] == "Ready for review"
     assert outbox.list_notifications()[0]["message_id"] == "smtp-message"
+
+
+
+def test_outbox_prefers_brevo_when_api_key_is_configured(tmp_path, monkeypatch):
+    from modules.production_manager import brevo_notifications
+
+    monkeypatch.setenv("KADHOVIYAM_NOTIFICATION_EMAIL", "kadhoviyam@gmail.com")
+    monkeypatch.setenv("BREVO_API_KEY", "local-test-key")
+    monkeypatch.setenv("KADHOVIYAM_GMAIL_APP_PASSWORD", "do-not-use-gmail-smtp")
+    outbox = NotificationOutbox(tmp_path / "production.db")
+    outbox.enqueue(
+        "review_ready", subject="Ready for review", body="A finished video is ready.",
+        dedupe_key="review-ready:brevo",
+    )
+    captured = {}
+    monkeypatch.setattr(
+        brevo_notifications, "send_email_brevo",
+        lambda **kwargs: captured.update(kwargs) or {"message_id": "brevo-message", "thread_id": ""},
+    )
+    result = outbox.flush()
+    assert result["sent"] == 1
+    assert captured["recipient"] == "kadhoviyam@gmail.com"
+    assert captured["subject"] == "Ready for review"
+    assert outbox.list_notifications()[0]["message_id"] == "brevo-message"
