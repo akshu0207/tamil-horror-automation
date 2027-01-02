@@ -12,7 +12,11 @@ Open `http://127.0.0.1:8765` in your browser. The dashboard binds to loopback
 only. It displays production record counts and recent activity, lets you create
 a six-piece weekly calendar (five connected weekday Shorts and one weekend
 compilation), estimate shots and credits, record a manually verified Google Flow credit balance, register existing local
-media with SHA-256 provenance, and request/decide human generation approvals.
+media with SHA-256 provenance, and request/decide human generation approvals. The
+Director pipeline panel shows the latest episode recorded in the production ledger,
+its current pipeline status, and aggregate shot, footage and generation counts. The
+credit advisor is labelled for Google Flow; balances and per-clip quotes are entered
+manually and are never fetched or spent by the dashboard.
 
 The weekly calendar reuses one footage-group ID across all six planned items. Enter optional shot estimates one per line as `shot-key | description | credits`; the dashboard stores them for approval and later generation tracking.
 It does not assert that six uploads are affordable: the credit planner remains
