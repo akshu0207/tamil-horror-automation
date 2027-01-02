@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,6 +21,7 @@ from modules.production_manager.media_library import MediaLibrary
 from modules.production_manager.publishing_pack import build_publishing_pack
 from modules.production_manager.release_advisor import build_release_calendar_advice
 from modules.production_manager.creator_studio import CreatorStudioStore
+from modules.production_manager.google_flow_credit_manager import read_live_credit_status
 
 
 DASHBOARD_HTML = r"""<!doctype html>
@@ -51,6 +53,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <body><main>
 <div class="top"><div><div class="eyebrow">ஆதிரை · AI HORROR CHANNEL</div><h1>Creator Studio</h1><p class="sub">Your releases, final approvals, audience performance and what the Director plans next.</p></div><div class="pill">YOU HAVE THE FINAL SAY</div></div>
 <div class="grid" id="metrics"><div class="card">Loading production data…</div></div>
+<section class="card section"><h2>Google Flow · live credit monitor</h2><p class="muted">Read-only account check. This does not generate video or spend credits.</p><button type="button" id="refreshFlowCredits">Refresh live balance</button><div id="flowCreditStatus" class="muted">Not checked in this session.</div></section>
 <section class="card section"><h2>Creator overview</h2><div id="creatorOverview" class="muted">Loading release decisions…</div></section><section class="card section"><h2>Finished videos · your final review</h2><p class="muted">Approve or reject completed videos here. Approval does not automatically publish anything.</p><div id="creatorReviews" class="muted">No videos waiting for review.</div></section>
 <section class="card section" id="reworkQueue"><h2>Director rework queue</h2><p class="muted">Your rejection feedback is preserved here. Rework must produce a new complete video and return it to your review queue.</p><div id="reworkRequests" class="muted">No rework requests yet.</div></section>
 <section class="card section"><h2>AI release roadmap · planned dates</h2><div id="schedule" class="muted">No releases planned yet.</div></section>
@@ -133,6 +136,7 @@ const y=d.youtube; const last=y.last_sync; const report=y.latest_report;
 if(last){const rows=(report?.video_reports||[]).slice(0,5).map(v=>{const signals=(v.diagnosis?.diagnostics||[]).map(x=>x.signal).join('; ')||v.diagnosis?.status||'No diagnosis';return '<div class="event"><strong>'+safe(v.video?.title||v.video?.video_id)+'</strong><small>'+safe(signals)+' · '+safe(v.analytics?.views??v.public_statistics?.view_count??'views unavailable')+' views</small></div>'}).join('');const themeCounts={};Object.values(report?.comment_reports||{}).forEach(x=>Object.entries(x.theme_counts||{}).forEach(([k,v])=>themeCounts[k]=(themeCounts[k]||0)+v));const themes=Object.entries(themeCounts).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>safe(k.replaceAll('_',' '))+': '+v).join(' · ');const actions=report?.action_plan?.actions||[];const actionHtml=actions.map(a=>'<div class="event"><strong>'+safe(a.title)+' · '+safe(a.confidence)+'</strong><small>'+safe(a.area)+' · '+safe(a.source)+'</small><div>'+safe(a.evidence)+'</div><div class="muted">Next experiment: '+safe(a.experiment)+'</div></div>').join('');el('youtubeSummary').innerHTML='<strong>'+y.videos_stored+' videos · '+y.comments_stored+' comments stored</strong><div class="muted">Last sync: '+safe(last.completed_at)+' · '+safe(last.channel_title)+'</div>'+(rows||'<div class="muted">No video analytics reports available yet.</div>')+(themes?'<div class="muted">Comment themes (heuristic): '+themes+'</div>':'')+(actionHtml?'<h3>Recommended experiments · evidence ranked</h3>'+actionHtml:'')+(report?.warnings?.length?'<div class="muted">Warnings: '+report.warnings.length+' · see latest-sync.json</div>':'')}else{el('youtubeSummary').textContent='No channel sync yet. Run the read-only YouTube sync to populate this section.'}
 el('events').innerHTML=d.recent_events.length?d.recent_events.map(e=>'<div class="event"><strong>'+safe(e.event_type)+' · '+safe(e.entity_key)+'</strong><small>'+safe(e.created_at)+'</small></div>').join(''):'<div class="empty">No activity yet. Create your first release plan to get started.</div>';
 }
+el('refreshFlowCredits').addEventListener('click',async()=>{const box=el('flowCreditStatus');const btn=el('refreshFlowCredits');btn.disabled=true;box.textContent='Checking authenticated Google Flow profile…';try{const r=await fetch('/api/flow-credit-status');const d=await r.json();if(!r.ok)throw new Error(d.error||'Credit check failed');box.textContent=d.status==='available'?'Live balance: '+d.available_credits+' credits · checked '+d.checked_at+' · '+d.message:'Balance unavailable · '+d.message;}catch(err){box.textContent=err.message;}finally{btn.disabled=false;}});
 function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function submitForm(form,url,notice,transform){const btn=form.querySelector('button');btn.disabled=true;el(notice).textContent='Saving…';try{const data=transform(new FormData(form));const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw new Error(result.error||'Request failed');el(notice).textContent='Saved successfully.';form.reset();await refresh()}catch(e){el(notice).textContent=e.message}finally{btn.disabled=false}}
 el('releaseForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/releases','releaseNotice',f=>({episode_key:f.get('episode_key'),title:f.get('title'),week_start:f.get('week_start'),short_titles:f.get('short_titles').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),compilation_title:f.get('compilation_title')||null,shot_estimates:f.get('shot_estimates').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(line=>{const p=line.split('|').map(x=>x.trim());return [p[0],p[1],Number(p[2])]} )}))});
@@ -181,6 +185,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._send(200, {"status": "ok", "mode": "local-read-plan-only"})
         elif path == "/api/dashboard":
             self._send(200, build_dashboard_payload(self.store))
+        elif path == "/api/flow-credit-status":
+            profile = os.getenv("TAMIL_HORROR_FLOW_PROFILE", "flow-test")
+            self._send(200, read_live_credit_status(profile).to_dict())
         elif path.startswith("/api/reviews/") and (path.endswith("/video") or path.endswith("/thumbnail")):
             try:
                 parts = path.strip("/").split("/")
