@@ -102,7 +102,7 @@ class CharacterProfile:
                 raise ValueError("visual identity must be an object")
         except (json.JSONDecodeError, TypeError, ValueError):
             import re
-            description = str(visual.get("description", character.visual_identity))
+            description = character.visual_identity
             visual = {"description": description}
             for field, pattern in (
                 ("skin", r"((?:warm|medium|deep|light|dark)\s+(?:brown|tan|olive|fair)\s+skin)"),
@@ -137,7 +137,7 @@ class CharacterProfile:
             other_age = re.search(r"\b(\d{1,2})[- ]year[- ]old\b", other_text, re.IGNORECASE)
             age = int(other_age.group(1)) if other_age else 25
         style = visual.get("style", "Cinematic 3D anime horror with natural human proportions.")
-        description = character.visual_identity
+        description = str(visual.get("description", character.visual_identity))
         if age < 13:
             age_presentation = f"{age}-year-old child; preserve the exact age and child-appropriate appearance; never depict as an adult."
         elif age < 18:
