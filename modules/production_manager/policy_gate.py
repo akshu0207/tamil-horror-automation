@@ -22,7 +22,7 @@ def build_policy_checklist(*, visual_style: str = "", rights_gate_passed: bool =
         "status": "review_required",
         "visual_style": visual_style or "unspecified",
         "checks": {
-            "rights_review": "verified" if rights_gate_passed else "pending",
+            "rights_review": "pending",
             "community_guidelines": "pending",
             "advertiser_suitability": "pending",
             "ai_disclosure": "pending",
