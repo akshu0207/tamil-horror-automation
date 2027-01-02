@@ -144,9 +144,9 @@ class ProductionStore:
         expiry = credits_expire_on.isoformat() if isinstance(credits_expire_on, date) else credits_expire_on
         with self._connect() as db:
             db.execute(
-                """INSERT INTO monthly_budgets(month, credits_granted, credits_expire_on,
-                   reserve_percent, verified_at, notes) VALUES (?, ?, ?, ?, ?, ?)
-                   ON CONFLICT(month) DO UPDATE SET credits_granted=excluded.credits_granted,
+                """INSERT INTO monthly_budgets(month, provider, credits_granted, credits_expire_on,
+                   reserve_percent, verified_at, notes) VALUES (?, 'google_flow', ?, ?, ?, ?, ?)
+                   ON CONFLICT(month) DO UPDATE SET provider='google_flow', credits_granted=excluded.credits_granted,
                    credits_expire_on=excluded.credits_expire_on, reserve_percent=excluded.reserve_percent,
                    verified_at=excluded.verified_at, notes=excluded.notes""",
                 (month, credits_granted, expiry, reserve_percent, self._now(), notes),
