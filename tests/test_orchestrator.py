@@ -13,6 +13,28 @@ from modules.video_engine.jobs import AnimationJobStore
 from modules.video_engine.providers import AnimationProviderRegistry, GoogleFlowCLIProvider
 
 
+@pytest.fixture(autouse=True)
+def mock_google_flow_generation(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import modules.video_engine.providers.google_flow_cli as flow_module
+
+    reference = tmp_path / "flow-reference.jpg"
+    reference.write_bytes(b"reference-image")
+    monkeypatch.setattr(
+        GoogleFlowCLIProvider,
+        "_resolve_reference",
+        staticmethod(lambda shot, root: reference),
+    )
+
+    def fake_run(argv, **kwargs):
+        output = __import__("pathlib").Path(argv[argv.index("--out-file") + 1])
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b"mock-mp4")
+        return SimpleNamespace(returncode=0, stdout="{}", stderr="")
+
+    monkeypatch.setattr(flow_module.subprocess, "run", fake_run)
+
+
 def make_orchestrator(tmp_path, **kwargs):
     memory = DirectorMemory(tmp_path / "director.sqlite3")
     director = DirectorCore(memory, OfflineConceptProvider())
@@ -130,7 +152,7 @@ def test_google_flow_export_has_no_intermediate_human_approval_gate(tmp_path):
     )
     result = orchestrator.run()
     job = orchestrator.prepare_animation(result)
-    assert job.status == "awaiting_manual_generation"
+    assert job.status == "completed"
 
 
 def test_google_flow_prompt_export_does_not_wait_for_generated_assets(tmp_path):
@@ -156,7 +178,7 @@ def test_animation_export_maps_blueprint_to_persistent_google_flow_job(tmp_path)
 
     assert job.provider == "google_flow_cli"
     assert job.status == "awaiting_manual_generation"
-    assert job.metadata["credits_spent"] == 0
+    assert job.metadata["reserved_credit_budget"] > 0
     assert job.artifact_path.is_file()
     assert job.artifact_path.parent == tmp_path / "flow"
     assert store.get_job(job.job_id).episode_id == result.blueprint.episode_id
