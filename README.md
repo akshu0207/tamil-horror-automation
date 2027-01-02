@@ -1,6 +1,6 @@
-# Tamil Horror AI Director
+# Kadhoviyam AI Storytelling Director
 
-A Tamil-first autonomous horror production toolkit. The Director plans original episodes, builds character and shot continuity, exports animation prompts, generates Tamil narration, assembles Shorts and a weekly compilation, and holds publishing until the creator reviews the finished videos.
+An AI-assisted storytelling production toolkit, beginning with a Tamil horror pilot. The Director plans original episodes, builds character and shot continuity, exports animation prompts, generates Tamil narration, assembles Shorts and a weekly compilation, and holds publishing until the creator reviews the finished videos.
 
 ## Current production boundary
 
