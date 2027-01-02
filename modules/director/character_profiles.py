@@ -102,7 +102,7 @@ class CharacterProfile:
                 raise ValueError("visual identity must be an object")
         except (json.JSONDecodeError, TypeError, ValueError):
             import re
-            description = character.visual_identity
+            description = str(visual.get("description", character.visual_identity))
             visual = {"description": description}
             for field, pattern in (
                 ("skin", r"((?:warm|medium|deep|light|dark)\s+(?:brown|tan|olive|fair)\s+skin)"),
