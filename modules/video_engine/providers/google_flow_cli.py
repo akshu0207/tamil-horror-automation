@@ -63,7 +63,7 @@ class GoogleFlowCLIProvider:
         payload["provider"] = self.provider_id
         # Replace legacy provider metadata inherited from the shared shot builder.
         # Google Flow controls and credit costs are account-specific; never advertise
-        # Kling settings or imply that a particular duration is available.
+        # Legacy provider settings or imply that a particular duration is available.
         payload["suggested_settings"] = {
             "mode": "image_to_video",
             "aspect_ratio": "9:16",
