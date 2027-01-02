@@ -91,6 +91,23 @@ class CreatorStudioStore:
                   rights_status, json.dumps(checks, ensure_ascii=False), self._now()))
             return int(cur.lastrowid)
 
+    def submit_once(self, **kwargs: Any) -> int:
+        """Submit a finished video once, even if the finalizer is safely rerun."""
+        content_key = str(kwargs.get("content_key", "")).strip()
+        video_path = str(Path(str(kwargs.get("video_path", ""))).expanduser().resolve())
+        if not content_key or not video_path:
+            raise ValueError("content_key and video_path are required.")
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT id FROM release_reviews
+                   WHERE content_key=? AND video_path=? ORDER BY id LIMIT 1""",
+                (content_key, video_path),
+            ).fetchone()
+        if row is not None:
+            return int(row["id"])
+        kwargs["video_path"] = video_path
+        return self.submit(**kwargs)
+
     def list_reviews(self, limit: int = 100) -> list[dict[str, Any]]:
         with self._connect() as db:
             rows = db.execute(
