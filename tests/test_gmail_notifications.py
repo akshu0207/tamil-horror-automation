@@ -2,7 +2,7 @@ from email import policy
 from email.parser import BytesParser
 import base64
 
-from modules.production_manager.gmail_notifications import send_email, send_review_preview_notification
+from modules.production_manager.gmail_notifications import send_email, send_email_smtp, send_review_preview_notification
 
 
 class _FakeMessages:
@@ -68,3 +68,38 @@ def test_review_preview_notification_uses_configured_recipient_and_attachment(tm
     assert message["To"] == "kadhoviyam@gmail.com"
     assert "Video ready for review" in message["Subject"]
     assert list(message.iter_attachments())[0].get_filename() == "episode.mp4"
+
+
+
+def test_send_email_smtp_uses_local_app_password_without_oauth(tmp_path, monkeypatch):
+    import smtplib
+
+    monkeypatch.setenv("KADHOVIYAM_GMAIL_ADDRESS", "kadhoviyam@gmail.com")
+    monkeypatch.setenv("KADHOVIYAM_GMAIL_APP_PASSWORD", "abcd efgh ijkl mnop")
+    captured = {}
+
+    class FakeSMTP:
+        def __init__(self, host, port, context, timeout):
+            captured["connection"] = (host, port, timeout)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def login(self, user, password):
+            captured["login"] = (user, password)
+
+        def send_message(self, message):
+            captured["message"] = message
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSMTP)
+    result = send_email_smtp(
+        recipient="kadhoviyam@gmail.com", subject="Kadhoviyam alert",
+        body="A finished video is ready.",
+    )
+    assert captured["connection"] == ("smtp.gmail.com", 465, 30)
+    assert captured["login"] == ("kadhoviyam@gmail.com", "abcdefghijklmnop")
+    assert captured["message"]["To"] == "kadhoviyam@gmail.com"
+    assert result["message_id"]
