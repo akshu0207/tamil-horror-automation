@@ -31,6 +31,6 @@ def test_dashboard_exposes_google_flow_and_latest_director_episode(tmp_path):
     assert "Creator Studio" in DASHBOARD_HTML
     assert "Your finished-video review desk" in DASHBOARD_HTML
     assert "Approve for publishing" in DASHBOARD_HTML
-    assert "Audience performance · YouTube" in DASHBOARD_HTML
+    assert "Channel intelligence" in DASHBOARD_HTML
     assert "Google Flow" in DASHBOARD_HTML
     assert "Kling" not in DASHBOARD_HTML
