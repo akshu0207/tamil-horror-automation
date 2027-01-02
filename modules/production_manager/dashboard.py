@@ -140,19 +140,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
         elif path == "/api/flow-credit-status":
             profile = os.getenv("TAMIL_HORROR_FLOW_PROFILE", "flow-test")
             credit_status = read_live_credit_status(profile)
-            if credit_status.status == "available" and credit_status.available_credits is not None:
-                try:
-                    threshold = max(0, int(os.getenv("KADHOVIYAM_FLOW_LOW_CREDITS_THRESHOLD", "12")))
-                except ValueError:
-                    threshold = 12
-                if credit_status.available_credits <= threshold:
-                    from modules.production_manager.notification_outbox import notify_event
-                    notify_event(
-                        "flow_credit_warning",
-                        details=f"Google Flow profile: {profile}\\nAvailable credits: {credit_status.available_credits}\\nAlert threshold: {threshold}\\nThis is a read-only balance check; no credits were spent.",
-                        dedupe_key=f"flow-low-credits:{profile}:{credit_status.available_credits}",
-                        database=self.store.database,
-                    )
+            try:
+                threshold = max(0, int(os.getenv("KADHOVIYAM_FLOW_LOW_CREDITS_THRESHOLD", "12")))
+            except ValueError:
+                threshold = 12
+            from modules.production_manager.notification_outbox import notify_low_flow_credits
+            notify_low_flow_credits(credit_status, threshold=threshold, database=self.store.database)
             self._send(200, credit_status.to_dict())
         elif path == "/api/notifications":
             from modules.production_manager.notification_outbox import NotificationOutbox
