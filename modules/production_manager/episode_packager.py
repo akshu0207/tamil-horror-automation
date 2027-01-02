@@ -87,13 +87,27 @@ def build_episode_release(
         next_week_teaser=teaser,
     )
 
+    genre = screenplay.genre.casefold()
+    genre_keywords = {
+        "horror": ["தமிழ் திகில்", "Tamil horror"],
+        "mystery": ["தமிழ் மர்மம்", "Tamil mystery"],
+        "comedy": ["தமிழ் நகைச்சுவை", "Tamil comedy"],
+        "fantasy": ["தமிழ் கற்பனை", "Tamil fantasy"],
+        "science_fiction": ["அறிவியல் புனைகதை", "Tamil sci-fi"],
+        "drama": ["தமிழ் நாடகம்", "Tamil drama"],
+        "romance": ["தமிழ் காதல்", "Tamil romance"],
+        "adventure": ["தமிழ் சாகசம்", "Tamil adventure"],
+    }
+    if genre not in genre_keywords:
+        raise ValueError(f"Unsupported screenplay genre for release metadata: {genre}")
     metadata: dict[str, Any] = {}
     short_video_plan: list[dict[str, Any]] = []
     for index, (item, beat, group) in enumerate(zip(weekly["weekday_shorts"], story_beats, groups), start=1):
         pack = build_publishing_pack(
             title=item["title"], synopsis=beat, series_name=series_name,
             content_format="short",
-            keywords=["தமிழ் திகில்", "Tamil horror", "original horror series"],
+            keywords=[*genre_keywords[genre], "Kadhoviyam original story"],
+            genre=genre,
             character_names=[character["name"] for character in episode.get("characters", [])],
             episode_number=index,
         )
@@ -103,7 +117,7 @@ def build_episode_release(
             "scene_numbers": [scene.number for scene in group],
             "source_footage_group": footage_group,
             "story_beat": beat,
-            "assembly": "Use the scene-matched Kling clips and corresponding scene voice/subtitles; keep the ending hook intact.",
+            "assembly": "Use the scene-matched Google Flow clips and corresponding scene voice/subtitles; keep the ending hook intact.",
         })
 
     compilation_pack = build_publishing_pack(
@@ -111,7 +125,8 @@ def build_episode_release(
         synopsis=str(episode.get("logline") or screenplay.hook),
         series_name=series_name,
         content_format="compilation",
-        keywords=["தமிழ் திகில்", "Tamil horror story", "full episode"],
+        keywords=[*genre_keywords[genre], "Kadhoviyam full story"],
+        genre=genre,
         character_names=[character["name"] for character in episode.get("characters", [])],
     )
     metadata[compilation_key] = compilation_pack.to_dict()
