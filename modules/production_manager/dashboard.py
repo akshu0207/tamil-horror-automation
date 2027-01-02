@@ -29,7 +29,7 @@ DASHBOARD_HTML = r"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ஆதிரை · Creator Studio</title>
+<title>Kadhoviyam · Creator Studio</title>
 <style>
 :root{color-scheme:dark;--bg:#090a12;--surface:#121421;--surface2:#191b2b;--line:#29283d;--muted:#a5a3b8;--text:#f4f0fa;--accent:#b69cff;--accent2:#e2b7dc;--good:#83d9b2;--warn:#f3c879;--bad:#f08e9a}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 78% -12%,#39244b 0,transparent 35%),radial-gradient(ellipse at 0% 35%,#211d3c 0,transparent 32%),var(--bg);color:var(--text);font:14px/1.6 Inter,Segoe UI,Arial,sans-serif}
@@ -46,7 +46,7 @@ footer{color:#89869c;font-size:11px;margin-top:24px;padding-top:16px;border-top:
 @media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.split,.cols{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}@media(max-width:520px){main{padding:14px 12px 42px}.top{padding:18px}.grid{gap:9px}.card{padding:14px}.metric{font-size:27px}.flow-card{align-items:flex-start;flex-direction:column}}
 </style></head>
 <body><main>
-<header class="top"><div class="brand"><div class="brand-mark">ஆ</div><div><div class="eyebrow">ஆதிரை · AI HORROR CHANNEL</div><h1>Creator Studio</h1><p class="sub">One place to review finished stories, follow channel growth and see what your AI Director is preparing next.</p></div></div><div class="pill">YOUR FINAL REVIEW · DIRECTOR RUNS PRODUCTION</div></header>
+<header class="top"><div class="brand"><div class="brand-mark">ஆ</div><div><div class="eyebrow">KADHOVIYAM · TAMIL STORY STUDIO</div><h1>Creator Studio</h1><p class="sub">One place to review finished stories across genres, follow channel growth and see what your AI Director is preparing next.</p></div></div><div class="pill">YOUR FINAL REVIEW · DIRECTOR RUNS PRODUCTION</div></header>
 <nav class="nav"><a href="#overview">Overview</a><a href="#flow">Flow budget</a><a href="#review">Your review desk</a><a href="#roadmap">Release roadmap</a><a href="#audience">Channel intelligence</a></nav>
 <section id="overview"><div class="section-head"><div><div class="section-kicker">At a glance</div><h2>Channel overview</h2></div><span class="muted" id="lastUpdated">Live local production data</span></div><div class="grid" id="metrics"><div class="card">Loading production data…</div></div></section>
 <section class="card section flow-card" id="flow"><div><div class="section-kicker">Production resources</div><h2>Google Flow credit balance</h2><div class="flow-balance" id="flowCreditStatus">Not checked yet</div><p class="muted">Authenticated read-only balance check. No video generation or credit spending occurs here.</p></div><div><span class="status-chip">● Live account check</span><br><button type="button" id="refreshFlowCredits">Refresh live balance</button></div></section>
