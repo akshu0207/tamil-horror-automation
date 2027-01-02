@@ -166,7 +166,7 @@ class UsageBudget:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                "SELECT model, status FROM api_usage_reservations WHERE id=?",
+                "SELECT model, status, month FROM api_usage_reservations WHERE id=?",
                 (reservation_id,),
             ).fetchone()
             if row is None or row[0] != model or row[1] != "reserved":
@@ -175,7 +175,7 @@ class UsageBudget:
                 """INSERT INTO api_usage
                    (created_at, month, model, input_tokens, output_tokens, cost_usd, estimated)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (now.isoformat(), now.strftime("%Y-%m"), model,
+                (now.isoformat(), row[2], model,
                  max(0, input_tokens), max(0, output_tokens), cost, int(estimated)),
             )
             connection.execute(
