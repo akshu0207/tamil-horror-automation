@@ -21,7 +21,7 @@ from modules.director.screenplay_engine import OfflineScreenplayProvider, Screen
 from modules.production_manager.recorder import ProductionRunRecorder
 from modules.production_manager.store import ProductionStore
 from modules.video_engine.providers import (
-    AnimationProviderRegistry, GoogleFlowCLIProvider, KlingManualProvider,
+    AnimationProviderRegistry, GoogleFlowCLIProvider,
 )
 
 
@@ -35,7 +35,7 @@ def main() -> int:
     parser.add_argument("--database", default="data/production.db")
     parser.add_argument("--output-directory", default="output/production")
     parser.add_argument(
-        "--animation-provider", choices=("google_flow_cli", "kling_manual"),
+        "--animation-provider", choices=("google_flow_cli",)
         default="google_flow_cli",
         help="Google Flow CLI exports guarded per-shot commands; it never executes them.",
     )
@@ -78,7 +78,6 @@ def main() -> int:
         profile=args.flow_profile,
         max_credits_per_clip=args.flow_max_credits_per_clip,
     ))
-    animation_registry.register(KlingManualProvider())
     orchestrator = AutonomousProductionOrchestrator(
         director, ScreenplayEngine(screenplay_provider),
         lead_character_profile=profile, asset_manager=asset_manager,
