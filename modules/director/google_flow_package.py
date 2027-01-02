@@ -216,7 +216,7 @@ def main() -> None:
         duration_seconds=args.duration,
     )
     output = package.write_json(args.output)
-    print(f"KLING PACKAGE EXPORTED: {output}")
+    print(f"GOOGLE FLOW PACKAGE EXPORTED: {output}")
     print(f"SHOTS: {len(package.shots)}")
     print(f"REFERENCE IMAGE: {package.reference_image_status}")
     print("No Google Flow credits were spent.")
