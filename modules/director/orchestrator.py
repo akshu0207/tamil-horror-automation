@@ -80,7 +80,7 @@ class AutonomousProductionOrchestrator:
         visual_output_directory: str = "output/assets/visuals",
         lead_character_profile: CharacterProfile | None = None,
         animation_registry: AnimationProviderRegistry | None = None,
-        animation_output_directory: str = "output/kling",
+        animation_output_directory: str = "output/flow",
         animation_duration_seconds: int = 5,
         character_profile_directory: str = "config/characters/generated",
     ) -> None:
@@ -236,7 +236,7 @@ class AutonomousProductionOrchestrator:
         self,
         run: ProductionRun,
         *,
-        provider_id: str = "kling_manual",
+        provider_id: str = "google_flow_cli",
     ) -> AnimationJob:
         """Prepare a production job after machine-enforced quality gates.
 
