@@ -191,7 +191,8 @@ class OpenAIResponsesCreativeProvider:
         return parsed
 
     def generate_pitch(
-        self, genre: str, *, avoid_titles: set[str], existing_character_names: set[str]
+        self, genre: str, *, avoid_titles: set[str], existing_character_names: set[str],
+        audience_context: str = "",
     ) -> EpisodePitch:
         if genre not in SUPPORTED_GENRES:
             raise ValueError(f"Unsupported genre: {genre}")
@@ -210,6 +211,7 @@ class OpenAIResponsesCreativeProvider:
             f"Genre: {genre}. Language: Tamil. Format: serial short-film episode. "
             f"Previously used titles to avoid: {sorted(avoid_titles)}. "
             f"Existing character names to avoid: {sorted(existing_character_names)}. "
+            f"Aggregated audience evidence and guardrails (may be empty): {audience_context or 'No channel audience data yet; use independent creative judgement.'} "
             "Create one distinctive concept with a compelling Tamil title, logline, premise, and "
             "complete character blueprints. Make each character's visual identity specific enough "
             "for consistent cinematic 3D anime production. Include personality, voice notes and backstory."
