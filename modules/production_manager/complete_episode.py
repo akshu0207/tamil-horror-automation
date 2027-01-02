@@ -15,6 +15,7 @@ from modules.director.screenplay import Screenplay
 from modules.production_manager.clip_ingest import import_video_clips
 from modules.production_manager.episode_packager import create_episode_release_files
 from modules.production_manager.store import ProductionStore
+from modules.production_manager.creator_studio import CreatorStudioStore
 from modules.production_manager.weekly_renderer import render_weekly_release
 from modules.voice_engine.screenplay_voice import generate_screenplay_audio_sync
 
@@ -120,16 +121,38 @@ def complete_episode(production_artifact: str | Path, flow_package: str | Path, 
     resolved_rights_path.write_text(json.dumps({"assets": resolved_records}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     render_report = render_weekly_release(release_files["video_plan"], clip_manifest_path, audio_result["manifest_path"], resolved_rights_path, render_directory)
     approval_targets: list[str] = []
+    review_ids: list[int] = []
     if render_report["all_technical_qc_passed"]:
         release = json.loads(release_files["weekly_release"].read_text(encoding="utf-8-sig"))
         targets = [item["content_key"] for item in release["weekday_shorts"]]
         targets.append(release["weekend_compilation"]["content_key"])
         store = ProductionStore(database)
+        creator_store = CreatorStudioStore(database)
+        metadata = json.loads(release_files["metadata"].read_text(encoding="utf-8-sig"))
+        rendered_videos = list(render_report.get("shorts", [])) + [render_report["compilation"]]
+        rendered_by_key = {item["content_key"]: item for item in rendered_videos}
         for content_key in targets:
             store.request_approval("youtube_upload", content_key, note="Final video passed technical QC. User must review the completed MP4 and explicitly approve publishing.")
             approval_targets.append(content_key)
+            rendered = rendered_by_key.get(content_key)
+            if rendered is None:
+                raise ValueError(f"Render report is missing the completed video for {content_key}.")
+            publishing = metadata.get(content_key, {})
+            review_ids.append(creator_store.submit_once(
+                content_key=content_key,
+                title=str(publishing.get("title") or content_key),
+                video_path=str(rendered.get("video_path") or ""),
+                description=str(publishing.get("description") or ""),
+                rights_status="needs_review",
+                ai_checks={
+                    "technical_qc": rendered.get("qc", {}),
+                    "episode_id": screenplay.episode_id,
+                    "source_policy_gate": "passed",
+                    "final_video_review_required": True,
+                },
+            ))
 
-    report = {"status": "awaiting_final_video_review" if render_report["all_technical_qc_passed"] else "blocked_by_technical_qc", "episode_id": screenplay.episode_id, "clip_manifest": str(clip_manifest_path.resolve()), "audio": {"audio_path": str(Path(audio_result["audio_path"]).resolve()), "subtitle_path": str(Path(audio_result["subtitle_path"]).resolve()), "voice_manifest": str(Path(audio_result["manifest_path"]).resolve()), "reused": audio_result["reused"]}, "release_files": {key: str(value.resolve()) for key, value in release_files.items()}, "render_report": render_report, "pending_youtube_approval_targets": approval_targets, "human_checkpoint": "Review only the six completed MP4 videos. Approve or reject publishing; no intermediate creative approvals are requested.", "publishing_note": "No video has been uploaded or scheduled by this finalizer."}
+    report = {"status": "awaiting_final_video_review" if render_report["all_technical_qc_passed"] else "blocked_by_technical_qc", "episode_id": screenplay.episode_id, "clip_manifest": str(clip_manifest_path.resolve()), "audio": {"audio_path": str(Path(audio_result["audio_path"]).resolve()), "subtitle_path": str(Path(audio_result["subtitle_path"]).resolve()), "voice_manifest": str(Path(audio_result["manifest_path"]).resolve()), "reused": audio_result["reused"]}, "release_files": {key: str(value.resolve()) for key, value in release_files.items()}, "render_report": render_report, "pending_youtube_approval_targets": approval_targets, "creator_studio_review_ids": review_ids, "human_checkpoint": "Review only the six completed MP4 videos. Approve or reject publishing; no intermediate creative approvals are requested.", "publishing_note": "No video has been uploaded or scheduled by this finalizer."}
     report_path = root / "production" / f"{screenplay.episode_id}-final-review.json"
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
