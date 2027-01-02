@@ -158,17 +158,5 @@ def main() -> int:
 
 
 
-def import_kling_clips(
-    package_path: str | Path,
-    inbox_directory: str | Path = "input/kling",
-    output_directory: str | Path = "output/assets/clips",
-    manifest_path: str | Path = "output/production/clip-manifest.json",
-) -> dict[str, Any]:
-    """Backward-compatible wrapper for historical animation package imports."""
-    return import_video_clips(
-        package_path, inbox_directory, output_directory, manifest_path, provider="kling_manual"
-    )
-
-
 if __name__ == "__main__":
     raise SystemExit(main())
