@@ -1,4 +1,4 @@
-"""Create the autonomous five-Shorts plus weekend-compilation release package."""
+"""Create a genre-aware five-Shorts plus weekend-compilation release package."""
 from __future__ import annotations
 
 import argparse
@@ -18,7 +18,7 @@ def build_episode_release(
     production_artifact: dict[str, Any],
     week_start: date,
     *,
-    series_name: str = "Tamil Horror Series",
+    series_name: str = "Kadhoviyam Originals",
 ) -> dict[str, Any]:
     """Derive five sequential Short story parts and metadata from the Director's screenplay."""
     run = production_artifact.get("run", production_artifact)
