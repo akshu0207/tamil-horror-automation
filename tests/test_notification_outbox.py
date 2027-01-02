@@ -1,6 +1,7 @@
 from modules.production_manager.notification_outbox import (
     NotificationOutbox,
     notify_event,
+    notify_low_flow_credits,
 )
 
 
@@ -61,3 +62,24 @@ def test_flush_sends_pending_alert_and_records_message_id(tmp_path, monkeypatch)
     assert saved["id"] == notification_id
     assert saved["status"] == "sent"
     assert saved["message_id"] == "gmail-message-1"
+
+
+
+def test_low_flow_credit_alert_only_triggers_for_known_low_balance(tmp_path, monkeypatch):
+    monkeypatch.delenv("KADHOVIYAM_NOTIFICATION_EMAIL", raising=False)
+    database = tmp_path / "production.db"
+    assert notify_low_flow_credits(
+        {"status": "unavailable", "profile": "flow-test", "available_credits": None},
+        threshold=12, database=database,
+    ) is None
+    assert notify_low_flow_credits(
+        {"status": "available", "profile": "flow-test", "available_credits": 13},
+        threshold=12, database=database,
+    ) is None
+    result = notify_low_flow_credits(
+        {"status": "available", "profile": "flow-test", "available_credits": 12},
+        threshold=12, database=database,
+    )
+    assert result["pending"] == 1
+    outbox = NotificationOutbox(database)
+    assert outbox.list_notifications()[0]["event"] == "flow_credit_warning"
