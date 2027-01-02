@@ -116,10 +116,10 @@ class CharacterProfile:
         description_text = str(visual.get("description", character.visual_identity))
         explicit_text = " ".join((str(character.role), description_text))
         import re
-        tamil_age_word = "\\u0bb5\\u0baf\\u0ba4\\u0bc1"
-        tamil_age = re.search(r"(\\d{1,2})\\s*" + re.escape(tamil_age_word), explicit_text)
-        tamil_thirteen = "\\u0baa\\u0ba4\\u0bbf\\u0ba9\\u0bcd\\u0bae\\u0bc2\\u0ba9\\u0bcd\\u0bb1\\u0bc1"
-        english_age = re.search(r"\\b(\\d{1,2})[- ]year[- ]old\\b", explicit_text, re.IGNORECASE)
+        tamil_age_word = "வயது"
+        tamil_age = re.search(r"(\d{1,2})\s*" + re.escape(tamil_age_word), explicit_text)
+        tamil_thirteen = "பதின்மூன்று"
+        english_age = re.search(r"\b(\d{1,2})[- ]year[- ]old\b", explicit_text, re.IGNORECASE)
         if tamil_age:
             age = int(tamil_age.group(1))
         elif tamil_thirteen in explicit_text:
@@ -134,7 +134,7 @@ class CharacterProfile:
                 str(value) for key, value in visual.items()
                 if key != "age_presentation" and isinstance(value, str)
             )
-            other_age = re.search(r"\\b(\\d{1,2})[- ]year[- ]old\\b", other_text, re.IGNORECASE)
+            other_age = re.search(r"\b(\d{1,2})[- ]year[- ]old\b", other_text, re.IGNORECASE)
             age = int(other_age.group(1)) if other_age else 25
         style = visual.get("style", "Cinematic 3D anime horror with natural human proportions.")
         description = character.visual_identity
