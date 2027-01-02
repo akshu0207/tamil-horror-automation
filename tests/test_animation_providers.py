@@ -72,7 +72,7 @@ def test_flow_provider_rejects_unknown_job(tmp_path):
         provider.get_status("missing-job")
 
 
-def test_registry_selects_manual_provider_and_rejects_unknown():
+def test_registry_exposes_google_flow_only_and_rejects_unknown():
     registry = AnimationProviderRegistry.with_free_first_defaults()
     with pytest.raises(KeyError, match="not registered"):
         registry.get("kling_manual")
