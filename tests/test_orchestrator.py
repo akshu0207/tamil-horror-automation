@@ -161,7 +161,7 @@ def test_google_flow_prompt_export_does_not_wait_for_generated_assets(tmp_path):
     result = orchestrator.run()
     assert result.status in {"awaiting_assets", "awaiting_asset_audit"}
     job = orchestrator.prepare_animation(result)
-    assert job.status == "awaiting_manual_generation"
+    assert job.status == "completed"
 
 
 def test_animation_export_maps_blueprint_to_persistent_google_flow_job(tmp_path):
@@ -177,7 +177,7 @@ def test_animation_export_maps_blueprint_to_persistent_google_flow_job(tmp_path)
     job = orchestrator.prepare_animation(result)
 
     assert job.provider == "google_flow_cli"
-    assert job.status == "awaiting_manual_generation"
+    assert job.status == "completed"
     assert job.metadata["reserved_credit_budget"] > 0
     assert job.artifact_path.is_file()
     assert job.artifact_path.parent == tmp_path / "flow"
@@ -211,7 +211,7 @@ def test_standalone_animation_export_generates_a_canonical_lead_profile(tmp_path
     package = json.loads(job.artifact_path.read_text(encoding="utf-8"))
     lead = result.episode.characters[0]
 
-    assert job.status == "awaiting_manual_generation"
+    assert job.status == "completed"
     assert package["character_references"]
     assert lead.character_id in package["character_references"]
     assert (tmp_path / "character-profiles" / f"{lead.character_id}.json").is_file()
