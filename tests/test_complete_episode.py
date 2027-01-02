@@ -96,7 +96,7 @@ def test_finalizer_waits_for_truthful_rights_metadata_then_requests_final_review
     rights_file = tmp_path / "rights.json"
 
     first = complete_episode(
-        artifact, package, kling_inbox=inbox, rights_file=rights_file,
+        artifact, package, flow_inbox=inbox, rights_file=rights_file,
         week_start=date(2027, 1, 4), database=tmp_path / "production.db",
         output_directory=output,
     )
