@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from modules.director.memory import DirectorMemory
+from modules.director.audience_intelligence import load_latest_audience_brief
 from modules.director.models import CharacterBlueprint, EpisodePitch, SUPPORTED_GENRES
 from modules.director.originality import audit_against_archive
 
@@ -20,6 +21,7 @@ class CreativeProvider(Protocol):
         *,
         avoid_titles: set[str],
         existing_character_names: set[str],
+        audience_context: str = "",
     ) -> EpisodePitch:
         """Generate one original pitch and any character blueprints it introduces."""
 
@@ -134,10 +136,12 @@ class DirectorCore:
         memory: DirectorMemory,
         provider: CreativeProvider,
         genre_policy: GenrePolicy | None = None,
+        audience_database: str = "data/production.db",
     ) -> None:
         self.memory = memory
         self.provider = provider
         self.genre_policy = genre_policy or GenrePolicy()
+        self.audience_database = audience_database
 
     def create_next_pitch(self) -> EpisodePitch:
         history = self.memory.recent_pitches(limit=len(SUPPORTED_GENRES) * 3)
@@ -146,6 +150,7 @@ class DirectorCore:
             genre,
             avoid_titles={item.title for item in history},
             existing_character_names=self.memory.character_names(),
+            audience_context=load_latest_audience_brief(self.audience_database),
         )
         if pitch.genre != genre:
             raise ValueError("Creative provider returned a pitch in the wrong genre.")
