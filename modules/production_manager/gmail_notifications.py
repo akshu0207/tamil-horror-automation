@@ -1,4 +1,4 @@
-"""Gmail OAuth sender for Kadhoviyam production notifications."""
+"""Gmail OAuth and SMTP senders for Kadhoviyam production notifications."""
 from __future__ import annotations
 import argparse, base64, mimetypes, os, smtplib, ssl
 from email.message import EmailMessage
