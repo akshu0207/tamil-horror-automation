@@ -49,6 +49,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <body><main>
 <div class="top"><div><div class="eyebrow">AI Director · Studio Operations</div><h1>Production Desk</h1><p class="sub">Plan, track and review your Tamil horror releases.</p></div><div class="pill">LOCAL · READ / PLAN ONLY</div></div>
 <div class="grid" id="metrics"><div class="card">Loading production data…</div></div>
+<section class="card section"><h2>Director pipeline · latest episode</h2><div id="directorStatus" class="muted">Waiting for the first recorded Director run.</div></section>
 <section class="card section"><h2>Weekly release calendar</h2><div id="schedule" class="muted">No releases planned yet.</div></section>
 <div class="cols section">
 <section class="card"><h2>Create a weekly release plan</h2>
@@ -61,8 +62,8 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <label>Planned shots (one per line: shot-key | description | credits)</label><textarea name="shot_estimates" placeholder="shot-01 | Aathirai hears a sound | 30"></textarea>
 <button type="submit">Save release plan</button><div class="notice" id="releaseNotice"></div>
 </form></section>
-<section class="card"><h2>Record verified Kling balance</h2>
-<p class="muted">Enter only the balance currently shown in your Kling account. This records your manual observation; it does not connect to Kling.</p>
+<section class="card"><h2>Record verified Google Flow balance</h2>
+<p class="muted">Enter only the balance currently shown in Google Flow. This is a manual record only; the dashboard never connects to Flow or spends credits.</p>
 <form id="budgetForm">
 <label>Month (YYYY-MM)</label><input name="month" type="month" required>
 <label>Credits available</label><input name="credits_granted" type="number" min="0" step="1" required>
@@ -103,7 +104,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <form id="advisorForm">
 <label>Forecast start date</label><input name="start_date" type="date" required>
 <label>Planning days</label><input name="days" type="number" min="1" max="31" value="28" required>
-<label>Credits per Kling generation</label><input name="credits_per_generation" type="number" min="1" required placeholder="Use the cost shown in Kling">
+<label>Credits per Google Flow clip</label><input name="credits_per_generation" type="number" min="1" required placeholder="Use the current Flow quote">
 <label>Unique source clips per week</label><input name="unique_clips_per_week" type="number" min="1" required>
 <label>Expected attempts per clip</label><input name="attempts_per_clip" type="number" min="1" value="1" required>
 <button type="submit">Check calendar against budget</button><div class="notice" id="advisorNotice"></div>
@@ -119,7 +120,8 @@ el('metrics').innerHTML=[
 ['Episodes',c.episodes],['Content pieces',c.content_items],['Planned shots',c.shots],
 ['Approvals',c.approvals],['Generation records',c.generations],['Imported footage',c.footage_assets]
 ].map(([k,v])=>'<div class="card"><div class="muted">'+k+'</div><div class="metric">'+v+'</div></div>').join('');
-const b=d.latest_budget; if(b){el('metrics').innerHTML+='<div class="card" style="grid-column:1/-1"><div class="muted">Latest manually verified Kling balance</div><div class="metric">'+b.credits_granted+' credits</div><div class="muted">'+b.month+' · expires '+(b.credits_expire_on||'not recorded')+' · reserve '+b.reserve_percent+'%</div></div>'}
+const latest=d.episodes[0];el('directorStatus').innerHTML=latest?'<div class="event"><strong>'+safe(latest.title)+'</strong><small>'+safe(latest.episode_key)+' · '+safe(latest.status)+' · created '+safe(latest.created_at)+'</small><div class="muted">'+c.shots+' shots recorded across '+c.episodes+' episode(s). Imported footage: '+c.footage_assets+'. Generation records: '+c.generations+'.</div></div>':'<div class="empty">No Director run has been recorded in this production database yet.</div>';
+const b=d.latest_budget; if(b){el('metrics').innerHTML+='<div class="card" style="grid-column:1/-1"><div class="muted">Latest manually verified Google Flow balance</div><div class="metric">'+b.credits_granted+' credits</div><div class="muted">'+b.month+' · expires '+(b.credits_expire_on||'not recorded')+' · reserve '+b.reserve_percent+'%</div></div>'}
 el('schedule').innerHTML=d.content_schedule.length?d.content_schedule.map(item=>'<div class="event"><strong>'+safe(item.publish_date||'Date not set')+' · '+safe(item.content_type)+' · '+safe(item.title)+'</strong><small>'+safe(item.episode_key)+' · '+safe(item.status)+' · footage '+safe(item.source_footage_group)+'</small></div>').join(''):'<div class="empty">No releases planned yet.</div>';
 el('assetEpisode').innerHTML=d.episodes.length?d.episodes.map(ep=>'<option value="'+ep.id+'">'+safe(ep.episode_key)+' · '+safe(ep.title)+'</option>').join(''):'<option value="">Create an episode first</option>';
 el('approvalList').innerHTML=d.approvals.length?d.approvals.map(a=>'<div class="event"><strong>'+safe(a.action_type)+' · '+safe(a.target_key)+' · '+safe(a.status)+'</strong>'+(a.status==='pending'?'<button type="button" data-approval="approve" data-kind="'+safe(a.action_type)+'" data-target="'+safe(a.target_key)+'">Approve</button> <button type="button" data-approval="reject" data-kind="'+safe(a.action_type)+'" data-target="'+safe(a.target_key)+'">Reject</button>':'')+'</div>').join(''):'<div class="empty">No approval requests yet.</div>';
