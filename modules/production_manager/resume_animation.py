@@ -125,11 +125,15 @@ def main() -> int:
     job = orchestrator.prepare_animation(run)
     print(f"Episode: {run.episode.title}")
     print(f"Animation package: {job.artifact_path}")
+    print(f"Clip directory: {Path(args.output_directory) / 'clips' / run.blueprint.episode_id}")
     print(job.message)
     print(f"Google Flow job status: {job.status}")
     print(f"Generated clips: {len(job.metadata.get('completed_shots', []))}")
     print(f"Reserved episode credit budget: {job.metadata.get('reserved_credit_budget', 0)}/{args.max_total_credits}")
     print("OpenAI Director API: not called; the saved story artifact was reused.")
+    if job.status != "completed":
+        print("Flow generation did not finish. Inspect the job record before retrying; billed requests are never retried automatically.")
+        return 1
     return 0
 
 
