@@ -84,9 +84,9 @@
   },
   "visual_reference": {
     "status": "generated_reference_sheet",
-    "note": "Use the approved written character bible and the first creator-selected Google Flow video benchmark together. The video is the preferred style/performance reference; the written single-braid rule resolves any ambiguous hairstyle depiction.",
+    "note": "The approved master image and written character bible define Aathirai identity. The first Flow video is style-only context; ignore and never reproduce any wording, captions, titles, logos, watermarks or other visible text from it. The written single-braid rule overrides ambiguous visuals.",
     "generation_prompt": "Create an original cinematic 3D anime character reference of Aathirai, affectionately called Kichu: a 22-year-old Tamil young woman with natural warm-brown skin, a soft oval face, realistic-scale expressive dark-brown eyes, natural eyebrows, long black hair in a practical braid with a few loose strands, a simple indigo cotton kurta and comfortable leggings, small silver earrings and a tiny copper pendant. Minimal makeup, subtle natural skin texture, human-like proportions, relaxed slightly awkward posture and a genuine mischievous half-smile. Grounded contemporary Tamil small-town sensibility. High-end cinematic 3D animation character design, soft natural lighting, detailed but restrained materials, believable anatomy. Entirely original character design; no resemblance to existing franchises or known characters.",
-    "negative_prompt": "oversized eyes, plastic skin, glossy doll appearance, exaggerated anime proportions, heavy makeup, ornate fantasy costume, sexualised styling, generic influencer look, primitive geometric body, copied franchise design, text, watermark",
+    "negative_prompt": "oversized eyes, plastic skin, glossy doll appearance, exaggerated anime proportions, heavy makeup, ornate fantasy costume, sexualised styling, generic influencer look, primitive geometric body, copied franchise design, text, lettering, words, captions, subtitles, title cards, text overlays, logos, watermarks, interface elements, typography",
     "asset_path": "assets/characters/aathirai/approved-master-reference.png",
     "video_benchmark": {
       "status": "creator_selected_first_google_flow_generation",
@@ -98,7 +98,7 @@
       "resolution": "720x1280",
       "frame_rate_fps": 24,
       "purpose": "Primary style and performance benchmark for Aathirai's cinematic 3D anime appearance, lighting, atmosphere, framing, and natural acting. Preserve this look in future generations while obeying the single-braid hair canon.",
-      "note": "This clip is a visual benchmark, not a guarantee of frame-perfect identity. The original MP4 must be copied into this repository path by the creator."
+      "note": "This clip is a style benchmark only, not an identity source or text reference. Ignore all visible wording, captions, titles, logos, watermarks and overlays. The original MP4 must be copied into this repository path by the creator."
     }
   },
   "production_status": {
