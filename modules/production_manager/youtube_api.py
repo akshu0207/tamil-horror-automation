@@ -306,6 +306,7 @@ def upload_approved_video(
     title: str,
     description: str,
     made_for_kids: bool,
+    contains_synthetic_media: bool = False,
     tags: list[str] | tuple[str, ...] = (),
     category_id: str = "24",
     publish_at: str | None = None,
@@ -323,6 +324,8 @@ def upload_approved_video(
         raise ValueError("privacy_status must be private, unlisted or public.")
     if not isinstance(made_for_kids, bool):
         raise ValueError("made_for_kids must be explicitly reviewed as true or false.")
+    if not isinstance(contains_synthetic_media, bool):
+        raise ValueError("contains_synthetic_media must be explicitly reviewed as true or false.")
     if not isinstance(tags, (list, tuple)) or any(not isinstance(tag, str) for tag in tags):
         raise ValueError("tags must be a list of text values.")
     if len(title.strip()) > 100 or len(description) > 5000:
@@ -330,7 +333,11 @@ def upload_approved_video(
     body: dict[str, Any] = {
         "snippet": {"title": title.strip(), "description": description.strip(),
                     "tags": list(tags), "categoryId": str(category_id)},
-        "status": {"privacyStatus": privacy_status, "selfDeclaredMadeForKids": made_for_kids},
+        "status": {
+            "privacyStatus": privacy_status,
+            "selfDeclaredMadeForKids": made_for_kids,
+            "containsSyntheticMedia": contains_synthetic_media,
+        },
     }
     if publish_at:
         from datetime import datetime, timezone
@@ -341,6 +348,7 @@ def upload_approved_video(
             "privacyStatus": "private",
             "publishAt": scheduled.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
             "selfDeclaredMadeForKids": made_for_kids,
+            "containsSyntheticMedia": contains_synthetic_media,
         }
     try:
         from googleapiclient.http import MediaFileUpload
