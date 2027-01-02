@@ -1,10 +1,10 @@
-"""Join verified Kling capacity to the actual weekly release calendar."""
+"""Join verified Google Flow capacity to the actual weekly release calendar."""
 from __future__ import annotations
 
 from datetime import date
 from typing import Any
 
-from modules.production_manager.kling_forecast import build_plan_from_verified_budget
+from modules.production_manager.google_flow_forecast import build_plan_from_verified_budget
 from modules.production_manager.store import ProductionStore
 
 
@@ -70,5 +70,5 @@ def build_release_calendar_advice(
         "complete_weeks_funded": forecast["complete_weeks"],
         "weeks": advice,
         "warnings": list(forecast["warnings"]),
-        "safety": "Planning only. No Kling jobs are submitted and no content is published.",
+        "safety": "Planning only. No Google Flow jobs are submitted and no content is published.",
     }
