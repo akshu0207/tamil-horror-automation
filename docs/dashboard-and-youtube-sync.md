@@ -146,3 +146,29 @@ Each sync now includes an action_plan assembled from channel-relative retention/
 ## Creative Studio brief
 
 The Director orchestration now attaches a `creative_brief` to each production run. It contains scene cards, a dialogue review checklist, canonical character reference and performance rules when a profile is configured, plus an episode-ending bridge and questions for planning the next instalment. Scene-role labels are editorial prompts, not an automated claim that a screenplay's structure is effective. Tamil script counts do not assess grammar or naturalness. The brief never rewrites dialogue or changes approved world canon; a human must review it.
+
+
+## Creator Studio: final video review and channel outcomes
+
+The dashboard's primary view is the Creator Studio. It separates the creator-facing
+release workflow from technical production records:
+
+- A finished-video review queue accepts a local rendered video, optional thumbnail,
+  description draft, rights declaration and structured AI-check results.
+- The video file is previewed in the local dashboard. Missing files cannot enter
+  the queue. The creator records one final approve/reject decision and an optional
+  note; decisions are retained in the local SQLite ledger.
+- Approval is a review record only. It does not upload, schedule or publish a video.
+  The current YouTube adapter remains read-only; publishing automation is a separate
+  future integration and must enforce the approval record before any upload.
+- Release roadmap dates come from the production calendar and are labelled planned.
+  Published dates and YouTube links come from the channel sync, not from the plan.
+- The dashboard summarizes available YouTube views, watch time, subscriber gains,
+  likes, comments, average view duration and average viewed percentage. Impressions
+  and click-through rate are not populated by the current adapter and are not inferred.
+- AI growth experiments are shown with their source, confidence and evidence.
+  They are recommendations, not guaranteed improvements or reach forecasts.
+
+The dashboard is local-only and binds to loopback. Review media paths are stored
+locally and served by review ID for preview. Do not submit private media from an
+untrusted machine or expose the local dashboard to a public network.
