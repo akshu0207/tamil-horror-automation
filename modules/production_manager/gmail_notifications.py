@@ -70,7 +70,7 @@ def send_email_smtp(
     from dotenv import load_dotenv
     load_dotenv()
     source = (sender or os.getenv("KADHOVIYAM_GMAIL_ADDRESS") or recipient).strip()
-    password = app_password or os.getenv("KADHOVIYAM_GMAIL_APP_PASSWORD", "")
+    password = (app_password or os.getenv("KADHOVIYAM_GMAIL_APP_PASSWORD", "")).replace(" ", "").strip()
     if not source or "@" not in source or not recipient or "@" not in recipient:
         raise ValueError("Valid Gmail sender and notification recipient addresses are required.")
     if not password:
