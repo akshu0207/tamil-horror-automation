@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
-from modules.director.kling_package import KlingPackageBuilder
+from modules.director.google_flow_package import GoogleFlowPackageBuilder
 from modules.video_engine.jobs import AnimationJobStore
 from modules.video_engine.providers.base import AnimationJob, AnimationRequest
 
@@ -22,7 +22,7 @@ class GoogleFlowCLIProvider:
 
     def __init__(
         self,
-        package_builder: KlingPackageBuilder | None = None,
+        package_builder: GoogleFlowPackageBuilder | None = None,
         job_store: AnimationJobStore | None = None,
         *,
         profile: str | None = None,
@@ -33,7 +33,7 @@ class GoogleFlowCLIProvider:
             raise ValueError("Google Flow model is required.")
         if max_credits_per_clip < 1:
             raise ValueError("max_credits_per_clip must be at least 1.")
-        self.package_builder = package_builder or KlingPackageBuilder()
+        self.package_builder = package_builder or GoogleFlowPackageBuilder()
         self.job_store = job_store or AnimationJobStore()
         self.profile = profile or os.getenv("TAMIL_HORROR_FLOW_PROFILE", "flow-test")
         self.model = model
@@ -61,7 +61,7 @@ class GoogleFlowCLIProvider:
         )
         payload = package.to_dict()
         payload["provider"] = self.provider_id
-        # Replace legacy Kling-only metadata inherited from the shared shot builder.
+        # Replace legacy provider metadata inherited from the shared shot builder.
         # Google Flow controls and credit costs are account-specific; never advertise
         # Kling settings or imply that a particular duration is available.
         payload["suggested_settings"] = {
