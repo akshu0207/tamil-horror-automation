@@ -87,8 +87,8 @@ python -m modules.production_manager.director_cli --provider openai --character 
 Budget safeguards:
 - Local monthly usage ledger: `data/openai_usage.sqlite3`.
 - Default application budget: USD $5.00 per UTC calendar month (roughly the agreed ₹500 ceiling before any taxes or currency/payment charges; exchange rates vary).
-- Every request is preflighted using a deliberately conservative UTF-8 byte-count input estimate plus the configured maximum output tokens.
-- Actual API token usage is recorded after each response; if usage metadata is missing, the ledger records the conservative estimate.
+- Every request atomically reserves its worst-case cost (conservative UTF-8 byte-count input estimate plus configured maximum output tokens) in SQLite before network I/O. Concurrent local processes cannot reserve the same remaining budget twice.
+- Actual API token usage replaces the reservation after a response. If a timeout or ambiguous network failure occurs, the reservation remains held rather than risking an untracked charge; inspect the local ledger before manually reconciling it.
 - The provider itself checks `OPENAI_ALLOW_PAID_USAGE=true` before every network request, so direct Python use cannot bypass the paid-usage opt-in.
 - Requests for models without a configured, verified standard price are blocked.
 - The output limit defaults to 12,000 tokens per request.
