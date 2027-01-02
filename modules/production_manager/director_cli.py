@@ -34,7 +34,7 @@ def main() -> int:
     parser.add_argument("--provider", choices=("offline", "ollama", "api", "openai"), default="openai")
     parser.add_argument("--model", default="qwen2.5:3b")
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
-    parser.add_argument("--character", default="aathirai")
+    parser.add_argument("--character", default="none", help="Optional recurring character profile; use aathirai for the Aathirai series.")
     parser.add_argument("--memory-database", default="data/director_memory.sqlite3")
     parser.add_argument("--database", default="data/production.db")
     parser.add_argument("--output-directory", default="output/production")
@@ -73,7 +73,7 @@ def main() -> int:
     else:
         provider = OfflineConceptProvider()
         screenplay_provider = OfflineScreenplayProvider()
-    profile = load_character_profile(args.character)
+    profile = None if args.character.strip().lower() in {"", "none"} else load_character_profile(args.character)
     director = DirectorCore(memory, provider)
     asset_manager = AssetProductionManager("data/director_assets.sqlite3")
     visual_engine = VisualAssetEngine(asset_manager=asset_manager)
