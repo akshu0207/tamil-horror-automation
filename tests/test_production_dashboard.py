@@ -35,6 +35,9 @@ def test_dashboard_exposes_google_flow_and_latest_director_episode(tmp_path):
     assert "Realistic altered or synthetic content disclosure" in DASHBOARD_HTML
     assert "Approve for publishing · upload privately" in DASHBOARD_HTML
     assert "Retry private upload" in DASHBOARD_HTML
+    assert "Email notification centre" in DASHBOARD_HTML
+    assert "Retry pending email alerts" in DASHBOARD_HTML
+    assert "Important alerts only" in DASHBOARD_HTML
     assert "Channel intelligence" in DASHBOARD_HTML
     assert "Google Flow" in DASHBOARD_HTML
     assert "Kling" not in DASHBOARD_HTML
