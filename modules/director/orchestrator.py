@@ -250,15 +250,26 @@ class AutonomousProductionOrchestrator:
             raise RuntimeError("Animation export requires a production blueprint.")
         if run.review is not None and not run.review.passed:
             raise RuntimeError("Animation prompt export is blocked by narrative quality findings.")
-        if self.lead_character_profile is None:
-            raise RuntimeError(
-                "Animation export requires a configured canonical lead character profile."
-            )
-
-        if run.episode is None:
+        if run.episode is None or not run.episode.characters:
             raise RuntimeError("Animation export requires the generated episode cast.")
-        profile = self.lead_character_profile
+
+        # Standalone stories have no preconfigured recurring lead. In that case,
+        # create/reuse a canonical bible for the Director-selected first cast member.
+        # This keeps character identity locks available without forcing Aathirai
+        # (or any other series character) into an unrelated story.
         profile_directory = self.character_profile_directory
+        if self.lead_character_profile is not None:
+            profile = self.lead_character_profile
+        else:
+            lead = run.episode.characters[0]
+            try:
+                profile = load_character_profile(lead.character_id)
+            except FileNotFoundError:
+                try:
+                    profile = load_character_profile(lead.character_id, profile_directory)
+                except FileNotFoundError:
+                    profile = save_generated_character_profile(lead, profile_directory)
+
         character_profiles: dict[str, CharacterProfile] = {profile.character_id: profile}
         for character in run.episode.characters:
             if character.character_id in character_profiles:
