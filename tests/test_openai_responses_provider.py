@@ -115,6 +115,39 @@ def test_openai_responses_provider_generates_screenplay_and_checks_character_nam
     assert screenplay.next_week_teaser.startswith("அடுத்த வாரம்")
 
 
+def test_openai_screenplay_prompt_respects_non_horror_genres(tmp_path):
+    pitch = EpisodePitch(
+        title="மழைக்குப் பின்", genre="romance", logline="இரு மனங்கள் சந்திக்கின்றன",
+        premise="மழை பெய்யும் நாட்களில் சந்திக்கும் இருவர் பழைய தவறான புரிதலைத் தீர்க்கிறார்கள்.",
+        characters=[CharacterBlueprint("யாழினி", "lead", "மஞ்சள் சுடிதார் அணிந்த புகைப்படக் கலைஞர்")],
+    )
+    data = {
+        "hook": "ஒவ்வொரு மழையிலும் அவள் அதே மனிதரைச் சந்திக்கிறாள்.",
+        "ending": "இருவரும் உண்மையைப் பகிர்ந்து புதிய தொடக்கத்தைத் தேர்ந்தெடுக்கிறார்கள்.",
+        "next_week_teaser": "அவர்களின் முதல் பயணம் ஒரு புதிய ரகசியத்தை வெளிப்படுத்துகிறது.",
+        "scenes": [{
+            "heading": "வெளி. பேருந்து நிறுத்தம் - மாலை",
+            "visual_action": "யாழினி மழையிலிருந்து ஒதுங்கி நிற்கிறாள்.",
+            "emotional_beat": "தயக்கத்துடன் கூடிய ஈர்ப்பு.",
+            "camera_direction": "மென்மையான tracking shot.",
+            "sound_cues": ["மழைத்துளிகள்"],
+            "dialogue": [{"character": "யாழினி", "text": "நீங்களும் இங்கேயா?", "delivery": "சிரித்தபடி"}],
+        }] * 5,
+    }
+    with patch(
+        "modules.director.openai_responses_provider.urlopen",
+        return_value=FakeResponse(response_for(data)),
+    ) as mocked:
+        make_provider(tmp_path).generate_screenplay(pitch)
+
+    payload = json.loads(mocked.call_args.args[0].data.decode("utf-8"))
+    instructions = payload["input"][0]["content"]
+    assert "genre-aware" in instructions
+    assert "Build chemistry" in instructions
+    assert "earned scares" not in instructions
+    assert "do not inject horror" in instructions
+
+
 def test_openai_responses_provider_rejects_incomplete_response(tmp_path):
     with patch(
         "modules.director.openai_responses_provider.urlopen",
