@@ -84,7 +84,7 @@ def test_reference_spec_is_serializable():
 
 
 
-def test_aathirai_shot_prompt_uses_first_flow_benchmark_and_single_braid_canon():
+def test_aathirai_shot_prompt_uses_style_only_benchmark_and_single_braid_canon():
     profile = load_character_profile("aathirai")
     engine = CharacterConsistencyEngine()
     spec = engine.build_reference_spec(profile)
