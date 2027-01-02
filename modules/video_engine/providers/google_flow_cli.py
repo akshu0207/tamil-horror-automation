@@ -169,6 +169,7 @@ class GoogleFlowCLIProvider:
                 "shot_count": len(commands),
                 "completed_shots": [],
                 "failed_shot": None,
+                "max_credits_per_clip": self.max_credits_per_clip,
                 "max_total_credits": self.max_total_credits,
                 "reserved_credit_budget": 0,
                 "profile": self.profile,
