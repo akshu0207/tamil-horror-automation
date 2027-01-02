@@ -1,6 +1,7 @@
 {
     "channel": {
-        "name": "KadhaiVerse",
+        "name": "Kadhoviyam",
+        "email": "kadhoviyam@gmail.com",
         "primary_language": "ta",
         "subtitle_language": "en",
         "platform": "YouTube"
@@ -19,8 +20,8 @@
     "notifications": {
         "enabled": true,
         "provider": "gmail",
-        "recipient_email": "KadhaiVerse142@gmail.com",
-        "sender_email": "KadhaiVerse142@gmail.com",
+        "recipient_email": "kadhoviyam@gmail.com",
+        "sender_email": "kadhoviyam@gmail.com",
         "oauth_status": "pending_user_authorization",
         "events": [
             "pipeline_status",
