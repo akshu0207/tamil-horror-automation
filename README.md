@@ -9,7 +9,8 @@ An AI-assisted storytelling production toolkit, beginning with a Tamil horror pi
 - Still-image generation currently exports reference-aware prompts and placeholder SVGs. It does not claim those SVGs are final cinematic artwork.
 - Tamil narration uses the configured Edge TTS provider.
 - Final MP4 rendering requires the actual downloaded shot clips and a valid source-rights policy.
-- YouTube upload is not automatic. The final MP4 review and explicit publishing approval remain the only creator checkpoint.
+- YouTube upload starts automatically as a private upload attempt only after the creator approves the completed MP4 and its policy checklist in Creator Studio. Public release is not automatic.
+- Important Gmail alerts use a durable local outbox; see [notification setup](docs/NOTIFICATIONS.md). SMTP App Password delivery avoids a Google Cloud project when the account supports App passwords.
 - No paid provider or credit spend is triggered implicitly.
 
 ## Aathirai visual benchmark
