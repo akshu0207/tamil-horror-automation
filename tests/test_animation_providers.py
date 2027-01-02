@@ -9,6 +9,20 @@ from modules.video_engine.providers import (
 )
 
 
+@pytest.fixture(autouse=True)
+def mock_gflow_generation(monkeypatch):
+    from types import SimpleNamespace
+    import modules.video_engine.providers.google_flow_cli as flow_module
+
+    def fake_run(argv, **kwargs):
+        output = Path(argv[argv.index("--out-file") + 1])
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b"mock-mp4")
+        return SimpleNamespace(returncode=0, stdout="{}", stderr="")
+
+    monkeypatch.setattr(flow_module.subprocess, "run", fake_run)
+
+
 def make_request(tmp_path, episode_id="provider-test", filename="provider-test.json"):
     return AnimationRequest(
         episode_id=episode_id,
@@ -32,10 +46,10 @@ def test_flow_package_export_and_persistence_without_spending_credits(tmp_path):
     provider = GoogleFlowCLIProvider(job_store=store, profile="flow-test")
     job = provider.submit(make_request(tmp_path))
     assert job.provider == "google_flow_cli"
-    assert job.status == "awaiting_manual_generation"
+    assert job.status == "completed"
     assert job.artifact_path == tmp_path / "flow" / "provider-test.json"
     assert job.artifact_path.is_file()
-    assert job.metadata["credits_spent"] == 0
+    assert job.metadata["reserved_credit_budget"] > 0
     assert AnimationJobStore(database).get_job(job.job_id).episode_id == "provider-test"
 
 
@@ -59,11 +73,12 @@ def test_multiple_flow_exports_for_same_episode_get_unique_persistent_jobs(tmp_p
     assert {record.job_id for record in records} == {first.job_id, second.job_id}
 
 
-def test_flow_download_is_explicitly_unsupported(tmp_path):
+def test_flow_download_copies_generated_clip(tmp_path):
     provider = GoogleFlowCLIProvider(job_store=AnimationJobStore(tmp_path / "jobs.sqlite3"))
     job = provider.submit(make_request(tmp_path))
-    with pytest.raises(NotImplementedError, match="do not download automatically"):
-        provider.download(job.job_id, tmp_path / "clip.mp4")
+    destination = tmp_path / "clip.mp4"
+    assert provider.download(job.job_id, destination) == destination
+    assert destination.read_bytes() == b"mock-mp4"
 
 
 def test_flow_provider_rejects_unknown_job(tmp_path):
@@ -138,7 +153,7 @@ def test_flow_provider_passes_all_character_profiles_to_package(tmp_path):
 
 
 
-def test_google_flow_provider_exports_guarded_commands_without_running_them(tmp_path):
+def test_google_flow_provider_executes_guarded_commands_and_collects_clips(tmp_path):
     import json
 
     store = AnimationJobStore(tmp_path / "flow-jobs.sqlite3")
@@ -149,8 +164,8 @@ def test_google_flow_provider_exports_guarded_commands_without_running_them(tmp_
     job = provider.submit(request)
 
     assert job.provider == "google_flow_cli"
-    assert job.status == "awaiting_manual_generation"
-    assert job.metadata["credits_spent"] == 0
+    assert job.status == "completed"
+    assert job.metadata["reserved_credit_budget"] == 12
     assert job.metadata["max_credits_per_clip"] == 12
     package = json.loads(job.artifact_path.read_text(encoding="utf-8"))
     assert package["provider"] == "google_flow_cli"
@@ -167,8 +182,9 @@ def test_google_flow_provider_exports_guarded_commands_without_running_them(tmp_
     assert "--profile" in argv
     assert argv[argv.index("--profile") + 1] == "flow-test"
     assert "--duration" not in argv
-    assert "ON-SCREEN TEXT EXCLUSION" in argv[4]
-    assert "Do not create or reproduce visible words" in argv[4]
+    assert "--out-file" in argv
+    assert "ON-SCREEN TEXT EXCLUSION" in argv[5]
+    assert "Do not create visible words" in argv[5]
     assert command["output_file"].endswith("village-walk.mp4")
     assert "unofficial" in package["usage_note"].lower()
     assert provider.get_status(job.job_id) == job
@@ -187,7 +203,7 @@ def test_google_flow_rejects_aathirai_benchmark_video_as_generation_reference(tm
     provider = GoogleFlowCLIProvider(
         job_store=AnimationJobStore(tmp_path / "jobs.sqlite3"), profile="flow-test"
     )
-    with pytest.raises(ValueError, match="benchmark videos.*never accepted"):
+    with pytest.raises(ValueError, match="benchmark video as a start frame"):
         provider.submit(request)
 
 
@@ -196,11 +212,12 @@ def test_google_flow_provider_rejects_zero_credit_cap():
         GoogleFlowCLIProvider(max_credits_per_clip=0)
 
 
-def test_google_flow_download_is_explicitly_manual(tmp_path):
+def test_google_flow_download_is_implemented(tmp_path):
     provider = GoogleFlowCLIProvider(job_store=AnimationJobStore(tmp_path / "flow-jobs.sqlite3"))
     job = provider.submit(make_request(tmp_path, filename="flow-package.json"))
-    with pytest.raises(NotImplementedError, match="do not download automatically"):
-        provider.download(job.job_id, tmp_path / "clip.mp4")
+    destination = tmp_path / "clips"
+    assert provider.download(job.job_id, destination) == destination
+    assert len(list(destination.glob("*.mp4"))) == 1
 
 
 def test_registry_registers_only_google_flow():
