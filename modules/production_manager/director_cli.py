@@ -35,7 +35,7 @@ def main() -> int:
     parser.add_argument("--database", default="data/production.db")
     parser.add_argument("--output-directory", default="output/production")
     parser.add_argument(
-        "--animation-provider", choices=("google_flow_cli",)
+        "--animation-provider", choices=("google_flow_cli",),
         default="google_flow_cli",
         help="Google Flow CLI exports guarded per-shot commands; it never executes them.",
     )
