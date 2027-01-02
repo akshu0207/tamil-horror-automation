@@ -92,15 +92,16 @@ def restore_run(path: Path) -> ProductionRun:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Export a Google Flow animation package from an existing Director artifact.")
+    parser = argparse.ArgumentParser(description="Generate Google Flow clips from an existing Director production artifact.")
     parser.add_argument("artifact", help="Path to output/production/<episode>.json")
     parser.add_argument("--output-directory", default="output/flow")
-    parser.add_argument("--flow-profile", default="flow-test")
-    parser.add_argument("--max-credits-per-clip", type=int, default=12)
+    parser.add_argument("--flow-profile", default="default")
+    parser.add_argument("--max-credits-per-clip", type=int, default=3)
+    parser.add_argument("--max-total-credits", type=int, default=30)
     parser.add_argument("--database", default="data/animation_jobs.sqlite3")
     args = parser.parse_args()
-    if args.max_credits_per_clip < 1:
-        parser.error("--max-credits-per-clip must be at least 1.")
+    if args.max_credits_per_clip < 1 or args.max_total_credits < 1:
+        parser.error("Flow credit limits must be positive.")
 
     artifact_path = Path(args.artifact)
     run = restore_run(artifact_path)
@@ -111,6 +112,7 @@ def main() -> int:
     registry.register(GoogleFlowCLIProvider(
         profile=args.flow_profile,
         max_credits_per_clip=args.max_credits_per_clip,
+        max_total_credits=args.max_total_credits,
         job_store=AnimationJobStore(args.database),
     ))
     memory = DirectorMemory(":memory:")
@@ -124,7 +126,9 @@ def main() -> int:
     print(f"Episode: {run.episode.title}")
     print(f"Animation package: {job.artifact_path}")
     print(job.message)
-    print("Google Flow generation: package prepared only; no Flow credits were spent.")
+    print(f"Google Flow job status: {job.status}")
+    print(f"Generated clips: {len(job.metadata.get("completed_shots", []))}")
+    print(f"Reserved episode credit budget: {job.metadata.get("reserved_credit_budget", 0)}/{args.max_total_credits}")
     print("OpenAI Director API: not called; the saved story artifact was reused.")
     return 0
 
