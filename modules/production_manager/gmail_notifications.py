@@ -65,6 +65,8 @@ def send_pipeline_notification(event: str, *, details: str, recipient: str | Non
                       body=f"Kadhoviyam production update\n\nEvent: {label}\n\n{details.strip()}\n")
 
 def main() -> int:
+    from dotenv import load_dotenv
+    load_dotenv()
     parser = argparse.ArgumentParser(description="Authorise Gmail and send a Kadhoviyam test notification.")
     parser.add_argument("--client-secrets", default="secrets/youtube-client-secret.json")
     parser.add_argument("--token-file", default="secrets/gmail-send-token.json")
