@@ -218,7 +218,7 @@ class VisualAssetEngine:
                         "style": "cinematic 3D anime horror; natural young-adult proportions",
                         "aspect_ratio": "9:16",
                         "identity_anchors": list(consistency_spec.immutable_anchors),
-                        "visual_benchmark": benchmark_report.to_dict() if benchmark_report else None,
+                        "visual_benchmark": benchmark_report if benchmark_report else None,
                         "reference_frames": [],
                         "benchmark_reference_policy": "style_only_not_sent_to_image_provider",
                         "reuse_policy": "Generate once per character identity; reuse the same master reference for all shots and episodes.",
