@@ -171,10 +171,28 @@ def test_animation_export_maps_blueprint_to_persistent_google_flow_job(tmp_path)
     assert "says in Tamil:" not in first_prompt
 
 
-def test_animation_export_requires_canonical_character_profile(tmp_path):
-    result = make_orchestrator(tmp_path).run()
-    with pytest.raises(RuntimeError, match="canonical lead character profile"):
-        make_orchestrator(tmp_path).prepare_animation(result)
+def test_standalone_animation_export_generates_a_canonical_lead_profile(tmp_path):
+    import json
+
+    store = AnimationJobStore(tmp_path / "animation-jobs.sqlite3")
+    registry = AnimationProviderRegistry()
+    registry.register(GoogleFlowCLIProvider(job_store=store))
+    orchestrator = make_orchestrator(
+        tmp_path,
+        animation_registry=registry,
+        animation_output_directory=str(tmp_path / "flow"),
+        character_profile_directory=str(tmp_path / "character-profiles"),
+    )
+    result = orchestrator.run()
+
+    job = orchestrator.prepare_animation(result)
+    package = json.loads(job.artifact_path.read_text(encoding="utf-8"))
+    lead = result.episode.characters[0]
+
+    assert job.status == "awaiting_manual_generation"
+    assert package["character_references"]
+    assert lead.character_id in package["character_references"]
+    assert (tmp_path / "character-profiles" / f"{lead.character_id}.json").is_file()
 
 
 def test_orchestrator_creates_and_binds_director_generated_supporting_characters(tmp_path):
