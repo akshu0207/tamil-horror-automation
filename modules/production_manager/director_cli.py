@@ -5,6 +5,8 @@ import argparse
 import json
 import os
 
+from dotenv import load_dotenv
+
 from modules.director.core import DirectorCore, OfflineConceptProvider
 from modules.director.asset_manager import AssetProductionManager
 from modules.director.visual_asset_engine import VisualAssetEngine
@@ -26,6 +28,8 @@ from modules.video_engine.providers import (
 
 
 def main() -> int:
+    # Load local credentials/config without overriding explicitly supplied shell env.
+    load_dotenv(override=False)
     parser = argparse.ArgumentParser(description="Autonomously create and record a Tamil-first AI Director planning run.")
     parser.add_argument("--provider", choices=("offline", "ollama", "api", "openai"), default="openai")
     parser.add_argument("--model", default="qwen2.5:3b")
