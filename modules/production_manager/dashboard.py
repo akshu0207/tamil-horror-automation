@@ -188,13 +188,28 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if not isinstance(data, dict):
                 raise ValueError("JSON body must be an object.")
             if path == "/api/reviews":
-                review_id = CreatorStudioStore(self.store.database).submit(
-                    content_key=str(data.get("content_key", "")), title=str(data.get("title", "")),
-                    video_path=str(data.get("video_path", "")), thumbnail_path=str(data.get("thumbnail_path", "")),
+                review_store = CreatorStudioStore(self.store.database)
+                video_path = str(data.get("video_path", ""))
+                thumbnail_path = str(data.get("thumbnail_path", ""))
+                title = str(data.get("title", ""))
+                review_id = review_store.submit(
+                    content_key=str(data.get("content_key", "")), title=title,
+                    video_path=video_path, thumbnail_path=thumbnail_path,
                     description=str(data.get("description", "")), rights_status=str(data.get("rights_status", "unverified")),
                     ai_checks=data.get("ai_checks", {}),
                 )
-                self._send(201, {"review_id": review_id, "status": "pending"})
+                email_status = "not_configured"
+                try:
+                    from modules.production_manager.gmail_notifications import send_review_preview_notification
+                    send_review_preview_notification(
+                        review_id=review_id, title=title, video_path=video_path,
+                        thumbnail_path=thumbnail_path,
+                    )
+                    email_status = "sent"
+                except Exception as email_error:
+                    email_status = f"pending_setup: {email_error}"
+                    print(f"[Kadhoviyam email] Review {review_id} queued; preview email not sent: {email_error}")
+                self._send(201, {"review_id": review_id, "status": "pending", "email_status": email_status})
             elif path == "/api/review-decision":
                 if not isinstance(data.get("approved"), bool):
                     raise ValueError("approved must be true or false.")
