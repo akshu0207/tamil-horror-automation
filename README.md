@@ -129,9 +129,9 @@ The command prints:
 - the Google Flow package path under `output/flow`;
 - machine-stage results and any blockers.
 
-The Flow package contains one `gflow video i2v` argument list per shot, uses the approved character reference, defaults to `veo-lite` in portrait 9:16, omits the duration flag when the account does not expose it, and applies a per-clip credit cap (default 12). Commands are prepared only; no Flow credits are spent by the Director. Configure the authenticated CLI profile with `--flow-profile` or `TAMIL_HORROR_FLOW_PROFILE`.
+The production runner uses the authenticated `default` Flow profile and submits the shot prompts sequentially. Each generation is protected by a quote cap; the default episode-wide worst-case reservation is 30 credits (3 per shot), leaving a reserve in the current 50-credit account. It verifies every MP4 before marking the animation job complete. An ambiguous failure is stopped rather than retried, preventing accidental duplicate charges.
 
-The existing Aathirai reference image is reused when present.
+The existing Aathirai reference image is reused when present; supporting characters use their generated reference image when available, otherwise the matching scene key art.
 
 ## Generate the motion clips automatically
 
