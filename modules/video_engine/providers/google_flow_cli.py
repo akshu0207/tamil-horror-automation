@@ -186,6 +186,12 @@ class GoogleFlowCLIProvider:
                 active_shot = command["shot_id"]
                 output_path = Path(command["output_file"])
                 if output_path.is_file() and output_path.stat().st_size > 0:
+                    # Treat prior clips as having consumed their full cap so a
+                    # resumed episode cannot exceed its original worst-case budget.
+                    reserved_budget += min(
+                        self.max_credits_per_clip,
+                        max(0, self.max_total_credits - reserved_budget),
+                    )
                     completed.append(command["shot_id"])
                     continue
 
