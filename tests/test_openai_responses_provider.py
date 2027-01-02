@@ -173,3 +173,30 @@ def test_usage_budget_blocks_requests_that_would_cross_monthly_cap(tmp_path):
 def test_usage_budget_refuses_unknown_models(tmp_path):
     with pytest.raises(ValueError, match="No verified standard pricing"):
         UsageBudget(tmp_path / "usage.sqlite3").ensure_within_budget("unknown", 100, 100)
+
+
+def test_usage_budget_atomically_holds_reservations_until_settled(tmp_path):
+    budget = UsageBudget(tmp_path / "reserved.sqlite3", monthly_budget_usd=0.01)
+    first = budget.reserve_request("gpt-6.2-sol", 1000, 500)
+    assert budget.reserved_usd() > 0
+    with pytest.raises(RuntimeError, match="budget guard blocked"):
+        budget.reserve_request("gpt-6.2-sol", 1000, 500)
+
+    budget.settle_reservation(first, "gpt-6.2-sol", 10, 10)
+    assert budget.reserved_usd() == 0
+    assert budget.month_to_date_usd() > 0
+    second = budget.reserve_request("gpt-6.2-sol", 1000, 500)
+    assert second > first
+
+
+def test_ambiguous_openai_network_failure_keeps_budget_reservation(tmp_path):
+    from urllib.error import URLError
+
+    provider = make_provider(tmp_path)
+    with patch(
+        "modules.director.openai_responses_provider.urlopen",
+        side_effect=URLError("connection interrupted"),
+    ):
+        with pytest.raises(RuntimeError, match="Could not get a valid response"):
+            provider.generate_pitch("horror", avoid_titles=set(), existing_character_names=set())
+    assert provider.usage_budget.reserved_usd() > 0
