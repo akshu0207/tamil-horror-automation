@@ -93,10 +93,16 @@ class NotificationOutbox:
             ).fetchall()
         if not rows:
             return {"sent": 0, "pending": 0, "setup_required": None}
-        brevo_key = os.getenv("BREVO_API_KEY", "").strip()
+        brevo_key = os.getenv("BREVO_SMTP_KEY", "").strip()
+        brevo_login = os.getenv("BREVO_SMTP_LOGIN", "").strip()
+        use_brevo_smtp = bool(brevo_key and brevo_login)
+        if bool(brevo_key) != bool(brevo_login):
+            message = "Set both BREVO_SMTP_LOGIN and BREVO_SMTP_KEY in .env to enable Brevo SMTP."
+            self._record_error([int(row["id"]) for row in rows], message)
+            return {"sent": 0, "pending": self.pending_count(), "setup_required": message}
         use_smtp = bool(os.getenv("KADHOVIYAM_GMAIL_APP_PASSWORD", "").strip())
         service = None
-        if not brevo_key and not use_smtp:
+        if not use_brevo_smtp and not use_smtp:
             try:
                 from modules.production_manager.gmail_notifications import build_gmail_service
                 service = build_gmail_service(client_secrets, token_file)
@@ -106,7 +112,7 @@ class NotificationOutbox:
         sent = 0
         for row in rows:
             try:
-                if brevo_key:
+                if use_brevo_smtp:
                     from modules.production_manager.brevo_notifications import send_email_brevo
                     result = send_email_brevo(recipient=recipient, subject=row["subject"], body=row["body"])
                 elif use_smtp:
