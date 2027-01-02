@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from modules.production_manager.clip_ingest import import_kling_clips, import_video_clips
+from modules.production_manager.clip_ingest import import_video_clips
 
 
 def package_file(tmp_path):
-    path = tmp_path / "kling-package.json"
+    path = tmp_path / "google-flow-package.json"
     path.write_text(json.dumps({
         "episode_id": "episode-001",
         "shots": [
@@ -18,14 +18,14 @@ def package_file(tmp_path):
     return path
 
 
-def test_imports_clips_by_exact_shot_id_and_writes_manifest(tmp_path):
+def test_google_flow_imports_clips_by_exact_shot_id_and_writes_manifest(tmp_path):
     package = package_file(tmp_path)
     inbox = tmp_path / "inbox"
     inbox.mkdir()
     (inbox / "scene-001-shot-001.mp4").write_bytes(b"clip-one")
     (inbox / "scene-001-shot-002__final.mov").write_bytes(b"clip-two")
 
-    result = import_kling_clips(
+    result = import_video_clips(
         package, inbox, tmp_path / "clips", tmp_path / "out" / "manifest.json"
     )
 
@@ -42,7 +42,7 @@ def test_import_reports_missing_shots_without_guessing(tmp_path):
     inbox.mkdir()
     (inbox / "random-download.mp4").write_bytes(b"unknown")
 
-    result = import_kling_clips(package, inbox, tmp_path / "clips", tmp_path / "manifest.json")
+    result = import_video_clips(package, inbox, tmp_path / "clips", tmp_path / "manifest.json")
 
     assert result["ready_for_assembly"] is False
     assert result["missing_shot_ids"] == ["scene-001-shot-001", "scene-001-shot-002"]
@@ -58,7 +58,7 @@ def test_import_reports_ambiguous_files_instead_of_picking_one(tmp_path):
     (inbox / "scene-001-shot-001__retry.mp4").write_bytes(b"two")
     (inbox / "scene-001-shot-002.mp4").write_bytes(b"three")
 
-    result = import_kling_clips(package, inbox, tmp_path / "clips", tmp_path / "manifest.json")
+    result = import_video_clips(package, inbox, tmp_path / "clips", tmp_path / "manifest.json")
 
     assert result["ready_for_assembly"] is False
     assert "scene-001-shot-001" in result["ambiguous_shots"]
@@ -74,12 +74,12 @@ def test_import_rejects_unsafe_or_duplicate_shot_ids(tmp_path):
     inbox.mkdir()
 
     with pytest.raises(ValueError, match="Unsafe"):
-        import_kling_clips(package, inbox, tmp_path / "clips", tmp_path / "manifest.json")
+        import_video_clips(package, inbox, tmp_path / "clips", tmp_path / "manifest.json")
 
 
 def test_import_requires_existing_inbox(tmp_path):
     with pytest.raises(FileNotFoundError, match="inbox does not exist"):
-        import_kling_clips(package_file(tmp_path), tmp_path / "missing")
+        import_video_clips(package_file(tmp_path), tmp_path / "missing")
 
 
 
