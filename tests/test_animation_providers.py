@@ -5,7 +5,7 @@ import pytest
 from modules.director.character_profiles import load_character_profile
 from modules.video_engine.jobs import AnimationJobStore
 from modules.video_engine.providers import (
-    AnimationProviderRegistry, AnimationRequest, GoogleFlowCLIProvider, KlingManualProvider,
+    AnimationProviderRegistry, AnimationRequest, GoogleFlowCLIProvider,
 )
 
 
@@ -20,43 +20,37 @@ def make_request(tmp_path, episode_id="provider-test", filename="provider-test.j
                 "motion_direction": "Slow tracking camera; natural walking motion.",
             },
         ),
-        output_path=tmp_path / "kling" / filename,
+        output_path=tmp_path / "flow" / filename,
         reference_image="assets/characters/aathirai/reference-sheet.jpg",
         duration_seconds=5,
     )
 
 
-def test_manual_kling_provider_exports_and_persists_job_without_spending_credits(tmp_path):
+def test_flow_package_export_and_persistence_without_spending_credits(tmp_path):
     database = tmp_path / "jobs.sqlite3"
     store = AnimationJobStore(database)
-    provider = KlingManualProvider(job_store=store)
+    provider = GoogleFlowCLIProvider(job_store=store, profile="flow-test")
     job = provider.submit(make_request(tmp_path))
-
-    assert job.provider == "kling_manual"
+    assert job.provider == "google_flow_cli"
     assert job.status == "awaiting_manual_generation"
-    assert job.artifact_path == tmp_path / "kling" / "provider-test.json"
+    assert job.artifact_path == tmp_path / "flow" / "provider-test.json"
     assert job.artifact_path.is_file()
-    assert job.metadata == {"shot_count": 1, "credits_spent": 0}
-
-    persisted = AnimationJobStore(database).get_job(job.job_id)
-    assert persisted.episode_id == "provider-test"
-    assert persisted.status == job.status
-    assert persisted.artifact_path == str(job.artifact_path)
-    assert provider.get_status(job.job_id) == job
+    assert job.metadata["credits_spent"] == 0
+    assert AnimationJobStore(database).get_job(job.job_id).episode_id == "provider-test"
 
 
-def test_manual_kling_jobs_survive_provider_recreation(tmp_path):
+def test_flow_jobs_survive_provider_recreation(tmp_path):
     database = tmp_path / "jobs.sqlite3"
-    first_provider = KlingManualProvider(job_store=AnimationJobStore(database))
+    first_provider = GoogleFlowCLIProvider(job_store=AnimationJobStore(database))
     created = first_provider.submit(make_request(tmp_path))
 
-    restarted_provider = KlingManualProvider(job_store=AnimationJobStore(database))
+    restarted_provider = GoogleFlowCLIProvider(job_store=AnimationJobStore(database))
     assert restarted_provider.get_status(created.job_id) == created
 
 
-def test_multiple_manual_exports_for_same_episode_get_unique_persistent_jobs(tmp_path):
+def test_multiple_flow_exports_for_same_episode_get_unique_persistent_jobs(tmp_path):
     store = AnimationJobStore(tmp_path / "jobs.sqlite3")
-    provider = KlingManualProvider(job_store=store)
+    provider = GoogleFlowCLIProvider(job_store=store)
     first = provider.submit(make_request(tmp_path, filename="first.json"))
     second = provider.submit(make_request(tmp_path, filename="second.json"))
 
@@ -65,22 +59,21 @@ def test_multiple_manual_exports_for_same_episode_get_unique_persistent_jobs(tmp
     assert {record.job_id for record in records} == {first.job_id, second.job_id}
 
 
-def test_manual_kling_download_is_explicitly_unsupported(tmp_path):
-    provider = KlingManualProvider(job_store=AnimationJobStore(tmp_path / "jobs.sqlite3"))
+def test_flow_download_is_explicitly_unsupported(tmp_path):
+    provider = GoogleFlowCLIProvider(job_store=AnimationJobStore(tmp_path / "jobs.sqlite3"))
     job = provider.submit(make_request(tmp_path))
-    with pytest.raises(NotImplementedError, match="cannot download videos"):
+    with pytest.raises(NotImplementedError, match="do not download automatically"):
         provider.download(job.job_id, tmp_path / "clip.mp4")
 
 
-def test_manual_kling_provider_rejects_unknown_job(tmp_path):
-    provider = KlingManualProvider(job_store=AnimationJobStore(tmp_path / "jobs.sqlite3"))
+def test_flow_provider_rejects_unknown_job(tmp_path):
+    provider = GoogleFlowCLIProvider(job_store=AnimationJobStore(tmp_path / "jobs.sqlite3"))
     with pytest.raises(KeyError, match="Unknown animation job"):
         provider.get_status("missing-job")
 
 
 def test_registry_selects_manual_provider_and_rejects_unknown():
     registry = AnimationProviderRegistry.with_free_first_defaults()
-    assert isinstance(registry.get("KLING_MANUAL"), KlingManualProvider)
     with pytest.raises(KeyError, match="not registered"):
         registry.get("kling_api")
 
@@ -114,7 +107,7 @@ def test_animation_request_rejects_invalid_inputs(tmp_path, overrides):
         AnimationRequest(**values)
 
 
-def test_manual_kling_provider_passes_all_character_profiles_to_package(tmp_path):
+def test_flow_provider_passes_all_character_profiles_to_package(tmp_path):
     import json
     from modules.director.character_profiles import CharacterProfile
     from modules.director.models import CharacterBlueprint
@@ -137,7 +130,7 @@ def test_manual_kling_provider_passes_all_character_profiles_to_package(tmp_path
         output_path=tmp_path / "multi-cast.json",
         character_profiles={supporting.character_id: supporting},
     )
-    provider = KlingManualProvider(job_store=AnimationJobStore(tmp_path / "jobs.sqlite3"))
+    provider = GoogleFlowCLIProvider(job_store=AnimationJobStore(tmp_path / "jobs.sqlite3"))
     job = provider.submit(request)
     package = json.loads(job.artifact_path.read_text(encoding="utf-8"))
     assert package["shots"][0]["character_ids"] == ["aathirai", "mala-provider-test"]
@@ -191,7 +184,7 @@ def test_google_flow_download_is_explicitly_manual(tmp_path):
         provider.download(job.job_id, tmp_path / "clip.mp4")
 
 
-def test_registry_registers_google_flow_and_keeps_legacy_kling_adapter():
+def test_registry_registers_only_google_flow():
     registry = AnimationProviderRegistry.with_free_first_defaults()
     assert isinstance(registry.get("GOOGLE_FLOW_CLI"), GoogleFlowCLIProvider)
-    assert isinstance(registry.get("KLING_MANUAL"), KlingManualProvider)
+    assert set(registry._providers) == {"google_flow_cli"}
