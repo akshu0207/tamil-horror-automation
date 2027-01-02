@@ -39,10 +39,16 @@ def publish_approved_review(
         "made_for_kids": made_for_kids, "policy_review": policy_review,
     })
     if not Path(client_secrets).is_file():
-        store.set_publish_status(
-            review_id, status="awaiting_setup",
-            error=f"YouTube OAuth client file is missing: {client_secrets}",
-        )
+        setup_message = f"YouTube OAuth client file is missing: {client_secrets}"
+        store.set_publish_status(review_id, status="awaiting_setup", error=setup_message)
+        try:
+            from modules.production_manager.notification_outbox import notify_event
+            notify_event(
+                "upload_failure", details=f"Review #{review_id}: {review['title']}\\nUpload has not started because OAuth setup is missing.\\n{setup_message}",
+                dedupe_key=f"upload-awaiting-oauth:{review_id}", database=database,
+            )
+        except Exception as notification_error:
+            print(f"[Kadhoviyam notification] Could not queue OAuth alert: {notification_error}")
         return {"status": "awaiting_setup", "review_id": review_id,
                 "message": "Add the YouTube OAuth client file locally, then retry this approved review."}
 
@@ -61,7 +67,24 @@ def publish_approved_review(
             youtube_video_id=result.get("video_id"),
             youtube_watch_url=result.get("watch_url"),
         )
+        try:
+            from modules.production_manager.notification_outbox import notify_event
+            notify_event(
+                "upload_success",
+                details=f"Review #{review_id}: {review['title']}\\nUploaded privately to YouTube.\\nVideo: {result.get('watch_url') or result.get('video_id', 'uploaded; URL unavailable')}",
+                dedupe_key=f"upload-success:{review_id}:{result.get('video_id', '')}", database=database,
+            )
+        except Exception as notification_error:
+            print(f"[Kadhoviyam notification] Could not queue upload success alert: {notification_error}")
         return {"status": "uploaded", "review_id": review_id, **result}
     except Exception as exc:
         store.set_publish_status(review_id, status="failed", error=str(exc))
+        try:
+            from modules.production_manager.notification_outbox import notify_event
+            notify_event(
+                "upload_failure", details=f"Review #{review_id}: {review['title']}\\nUpload failed: {type(exc).__name__}: {exc}",
+                dedupe_key=f"upload-failure:{review_id}:{type(exc).__name__}", database=database,
+            )
+        except Exception as notification_error:
+            print(f"[Kadhoviyam notification] Could not queue upload failure alert: {notification_error}")
         raise
