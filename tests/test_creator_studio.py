@@ -49,7 +49,11 @@ def test_rejected_review_is_retained_and_cannot_be_decided_twice(tmp_path):
     store.decide(review_id, approved=False, note="Fix audio")
     assert store.list_reviews()[0]["status"] == "rejected"
     try:
-        store.decide(review_id, approved=True)
+        policy = approved_policy()
+        store.decide(
+            review_id, approved=True, policy_review=policy, rights_status="original",
+            rights_evidence_note=policy["rights_evidence_note"],
+        )
     except ValueError as exc:
         assert "pending" in str(exc)
     else:
