@@ -166,6 +166,9 @@ def test_animation_export_maps_blueprint_to_persistent_google_flow_job(tmp_path)
     first_prompt = package["shots"][0]["prompt"]
     assert first_prompt.count("CHARACTER ID LOCK:") == 1
     assert first_prompt.count("SCENE ACTION:") == 1
+    assert "Dialogue context:" not in first_prompt
+    assert "Sound context for later post-production:" not in first_prompt
+    assert "says in Tamil:" not in first_prompt
 
 
 def test_animation_export_requires_canonical_character_profile(tmp_path):
