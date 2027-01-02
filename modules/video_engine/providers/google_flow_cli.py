@@ -38,7 +38,7 @@ class GoogleFlowCLIProvider:
         if not model.strip():
             raise ValueError("Google Flow model is required.")
         if max_credits_per_clip < 1 or max_total_credits < 1:
-            raise ValueError("Flow credit limits must be positive.")
+            raise ValueError("max_credits_per_clip and max_total_credits must be at least 1.")
         if command_timeout_seconds < 60:
             raise ValueError("command_timeout_seconds must be at least 60.")
         self.package_builder = package_builder or GoogleFlowPackageBuilder()
@@ -64,6 +64,11 @@ class GoogleFlowCLIProvider:
     def _resolve_reference(shot, project_root: Path) -> Path:
         for value in shot.reference_images:
             candidate = Path(value).expanduser()
+            if candidate.suffix.casefold() in {".mp4", ".mov", ".m4v", ".avi"}:
+                raise ValueError(
+                    "Google Flow image-to-video cannot use a benchmark video as a start frame; "
+                    "provide an image reference instead."
+                )
             if not candidate.is_absolute():
                 candidate = project_root / candidate
             if candidate.is_file() and candidate.suffix.casefold() in {".png", ".jpg", ".jpeg", ".webp"}:
@@ -94,6 +99,12 @@ class GoogleFlowCLIProvider:
         )
         payload = package.to_dict()
         payload["provider"] = self.provider_id
+        payload["suggested_settings"] = {
+            "mode": "image_to_video",
+            "aspect_ratio": "9:16",
+            "sound_generation": False,
+            "note": "Google Flow image-to-video; use the saved image references and per-shot credit caps.",
+        }
         payload["provider_notes"] = {
             "client": "gflow-cli",
             "support_status": "unofficial third-party browser automation; not a Google API",
@@ -123,17 +134,26 @@ class GoogleFlowCLIProvider:
                 "Do not create visible words, captions, subtitles, title cards, logos, "
                 "watermarks, interfaces, graphic overlays, or typography."
             )
+            argv = [
+                "gflow", "video", "i2v", "--initial-frame", str(reference),
+                prompt, "--model", self.model, "--aspect", "9:16",
+                "--count", "1", "--max-credits",
+                str(min(self.max_credits_per_clip, self.max_total_credits)),
+                "--profile", self.profile, "--out-file", str(output_path),
+            ]
             commands.append({
                 "shot_id": shot.shot_id,
                 "reference_image": str(reference),
                 "output_file": str(output_path),
                 "prompt": prompt,
+                "argv": argv,
             })
 
         payload["commands"] = commands
         payload["usage_note"] = (
-            "Automatically executed sequentially by the local gflow CLI. "
-            "Completed MP4 files are saved under output/flow/clips/<episode_id>."
+            "Automatically executed sequentially by the unofficial gflow-cli client. "
+            "Completed MP4 files are saved under output/flow/clips/<episode_id>. "
+            "The final rendered video still requires creator review before publishing."
         )
         artifact.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -159,8 +179,10 @@ class GoogleFlowCLIProvider:
 
         completed: list[str] = []
         reserved_budget = 0
+        active_shot: str | None = None
         try:
             for command in commands:
+                active_shot = command["shot_id"]
                 output_path = Path(command["output_file"])
                 if output_path.is_file() and output_path.stat().st_size > 0:
                     completed.append(command["shot_id"])
@@ -175,15 +197,9 @@ class GoogleFlowCLIProvider:
                 # Reserve the full cap, not an optimistic estimate of actual spend.
                 reserved_budget += cap
                 argv = [
-                    "gflow", "video", "i2v",
-                    "--initial-frame", command["reference_image"],
-                    command["prompt"],
-                    "--model", self.model,
-                    "--aspect", "9:16",
-                    "--count", "1",
-                    "--max-credits", str(cap),
-                    "--profile", self.profile,
-                    "--out-file", str(output_path),
+                    *command["argv"][:command["argv"].index("--max-credits")],
+                    str(cap),
+                    *command["argv"][command["argv"].index("--max-credits") + 2:],
                 ]
                 result = subprocess.run(
                     argv,
@@ -234,7 +250,7 @@ class GoogleFlowCLIProvider:
                 message=str(exc),
                 metadata_updates={
                     "completed_shots": completed,
-                    "failed_shot": commands[len(completed)]["shot_id"] if len(completed) < len(commands) else None,
+                    "failed_shot": active_shot,
                     "reserved_credit_budget": reserved_budget,
                     "automatic_retry": False,
                 },
