@@ -138,7 +138,7 @@ class CreatorStudioStore:
             result.append(item)
         return result
 
-    def decide(self, review_id: int, *, approved: bool, note: str = "", policy_review: dict[str, Any] | None = None) -> None:
+    def decide(self, review_id: int, *, approved: bool, note: str = "", policy_review: dict[str, Any] | None = None, rights_status: str | None = None, rights_evidence_note: str = "") -> None:
         if not isinstance(approved, bool):
             raise ValueError("approved must be true or false.")
         if approved:
@@ -146,6 +146,12 @@ class CreatorStudioStore:
                 raise ValueError("Approval requires the completed YouTube policy checklist.")
             checks_for_validation = policy_review.get("checks")
             made_for_kids = checks_for_validation.get("made_for_kids") if isinstance(checks_for_validation, dict) else None
+            if rights_status not in {"original", "licensed", "public_domain", "permission_granted"}:
+                raise ValueError("Approval requires an explicit source-rights classification.")
+            if len(rights_evidence_note.strip()) < 12:
+                raise ValueError("Approval requires a short note identifying the rights evidence reviewed.")
+            if policy_review.get("rights_evidence_note") != rights_evidence_note.strip():
+                raise ValueError("Rights evidence note must be included in the policy review record.")
             validate_upload_policy({
                 "title": "reviewed", "description": "reviewed",
                 "made_for_kids": made_for_kids, "policy_review": policy_review,
@@ -156,15 +162,16 @@ class CreatorStudioStore:
                 raise ValueError("Review item not found.")
             if row["status"] != "pending":
                 raise ValueError("Only pending review items can receive a decision.")
-            if approved and row["rights_status"] not in {"original", "licensed", "public_domain", "permission_granted"}:
+            if approved and rights_status not in {"original", "licensed", "public_domain", "permission_granted"}:
                 raise ValueError("Approval blocked: source rights must be reviewed and classified before upload.")
             checks = json.loads(row["ai_checks_json"] or "{}")
             if approved:
                 checks["policy_review"] = policy_review
             db.execute(
-                "UPDATE release_reviews SET status=?, decision_at=?, decision_note=?, ai_checks_json=?, publish_status=? WHERE id=?",
+                "UPDATE release_reviews SET status=?, decision_at=?, decision_note=?, ai_checks_json=?, publish_status=?, rights_status=COALESCE(?, rights_status) WHERE id=?",
                 ("approved" if approved else "rejected", self._now(), note.strip(),
-                 json.dumps(checks, ensure_ascii=False), "queued" if approved else "not_queued", review_id),
+                 json.dumps(checks, ensure_ascii=False), "queued" if approved else "not_queued",
+                 rights_status if approved else None, review_id),
             )
 
 
