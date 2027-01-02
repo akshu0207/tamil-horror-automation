@@ -123,6 +123,7 @@ def complete_episode(production_artifact: str | Path, flow_package: str | Path, 
     render_report = render_weekly_release(release_files["video_plan"], clip_manifest_path, audio_result["manifest_path"], resolved_rights_path, render_directory)
     approval_targets: list[str] = []
     review_ids: list[int] = []
+    review_titles: list[str] = []
     if render_report["all_technical_qc_passed"]:
         release = json.loads(release_files["weekly_release"].read_text(encoding="utf-8-sig"))
         targets = [item["content_key"] for item in release["weekday_shorts"]]
@@ -139,6 +140,7 @@ def complete_episode(production_artifact: str | Path, flow_package: str | Path, 
             if rendered is None:
                 raise ValueError(f"Render report is missing the completed video for {content_key}.")
             publishing = metadata.get(content_key, {})
+            review_titles.append(str(publishing.get("title") or content_key))
             review_ids.append(creator_store.submit_once(
                 content_key=content_key,
                 title=str(publishing.get("title") or content_key),
@@ -156,6 +158,16 @@ def complete_episode(production_artifact: str | Path, flow_package: str | Path, 
                     ),
                 },
             ))
+
+    if review_ids:
+        try:
+            from modules.production_manager.notification_outbox import notify_review_ready
+            notify_review_ready(
+                episode_id=screenplay.episode_id, review_ids=review_ids,
+                titles=review_titles, database=database,
+            )
+        except Exception as notification_error:
+            print(f"[Kadhoviyam notification] Review-ready alert was not queued: {notification_error}")
 
     report = {"status": "awaiting_final_video_review" if render_report["all_technical_qc_passed"] else "blocked_by_technical_qc", "episode_id": screenplay.episode_id, "clip_manifest": str(clip_manifest_path.resolve()), "audio": {"audio_path": str(Path(audio_result["audio_path"]).resolve()), "subtitle_path": str(Path(audio_result["subtitle_path"]).resolve()), "voice_manifest": str(Path(audio_result["manifest_path"]).resolve()), "reused": audio_result["reused"]}, "release_files": {key: str(value.resolve()) for key, value in release_files.items()}, "render_report": render_report, "pending_youtube_approval_targets": approval_targets, "creator_studio_review_ids": review_ids, "human_checkpoint": "Review only the six completed MP4 videos. Approve or reject publishing; no intermediate creative approvals are requested.", "publishing_note": "No video has been uploaded or scheduled by this finalizer."}
     report_path = root / "production" / f"{screenplay.episode_id}-final-review.json"
@@ -185,9 +197,32 @@ def main() -> int:
             parser.error("--week-start must be a Monday.")
     else:
         start = None
-    result = complete_episode(args.artifact, args.package, flow_inbox=args.inbox, rights_file=args.rights_file, week_start=start, series_name=args.series_name, database=args.database, output_directory=args.output)
-    print(json.dumps(result, ensure_ascii=False, indent=2))
-    return 0 if result["status"] == "awaiting_final_video_review" else 2
+    try:
+        result = complete_episode(args.artifact, args.package, flow_inbox=args.inbox, rights_file=args.rights_file, week_start=start, series_name=args.series_name, database=args.database, output_directory=args.output)
+        if result.get("status") in {"awaiting_source_policy", "blocked_by_source_policy", "blocked_by_technical_qc"}:
+            try:
+                from modules.production_manager.notification_outbox import notify_event
+                notify_event(
+                    "production_attention",
+                    details=f"Episode: {result.get('episode_id', 'unknown')}\\nStatus: {result.get('status')}\\nDetails: {result.get('error') or result.get('next_action') or 'Review the finalizer report.'}",
+                    dedupe_key=f"production-attention:{result.get('episode_id')}:{result.get('status')}",
+                    database=args.database,
+                )
+            except Exception as notification_error:
+                print(f"[Kadhoviyam notification] Could not queue production alert: {notification_error}")
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0 if result["status"] == "awaiting_final_video_review" else 2
+    except Exception as exc:
+        try:
+            from modules.production_manager.notification_outbox import notify_event
+            notify_event(
+                "production_attention", details=f"Production finalizer failed.\\nError: {type(exc).__name__}: {exc}",
+                dedupe_key=f"production-failure:{Path(args.artifact).stem}:{type(exc).__name__}",
+                database=args.database,
+            )
+        except Exception as notification_error:
+            print(f"[Kadhoviyam notification] Could not queue production failure alert: {notification_error}")
+        raise
 
 
 if __name__ == "__main__":
