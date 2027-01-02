@@ -1,6 +1,6 @@
-﻿{
+{
     "channel": {
-        "name": "Tamil Horror Stories",
+        "name": "KadhaiVerse",
         "primary_language": "ta",
         "subtitle_language": "en",
         "platform": "YouTube"
@@ -15,5 +15,24 @@
         "minimum_score": 85,
         "require_original_story": true,
         "require_quality_approval": true
+    },
+    "notifications": {
+        "enabled": true,
+        "provider": "gmail",
+        "recipient_email": "KadhaiVerse142@gmail.com",
+        "sender_email": "KadhaiVerse142@gmail.com",
+        "oauth_status": "pending_user_authorization",
+        "events": [
+            "pipeline_status",
+            "production_completed",
+            "production_failed",
+            "flow_credit_warning",
+            "video_ready_for_review",
+            "video_approved",
+            "video_rejected",
+            "rework_completed",
+            "youtube_upload_completed",
+            "youtube_upload_failed"
+        ]
     }
 }
