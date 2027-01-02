@@ -10,7 +10,7 @@ import pytest
 
 from modules.director.visual_asset_engine import VisualAssetEngine
 from modules.video_engine.jobs import AnimationJobStore
-from modules.video_engine.providers import AnimationProviderRegistry, KlingManualProvider
+from modules.video_engine.providers import AnimationProviderRegistry, GoogleFlowCLIProvider
 
 
 def make_orchestrator(tmp_path, **kwargs):
@@ -123,10 +123,10 @@ def test_animation_export_has_no_intermediate_human_approval_gate(tmp_path):
     profile = load_character_profile("aathirai")
     store = AnimationJobStore(tmp_path / "animation-jobs.sqlite3")
     registry = AnimationProviderRegistry()
-    registry.register(KlingManualProvider(job_store=store))
+    registry.register(GoogleFlowCLIProvider(job_store=store))
     orchestrator = make_orchestrator(
         tmp_path, lead_character_profile=profile, animation_registry=registry,
-        animation_output_directory=str(tmp_path / "kling"),
+        animation_output_directory=str(tmp_path / "flow"),
     )
     result = orchestrator.run()
     job = orchestrator.prepare_animation(result)
@@ -142,23 +142,23 @@ def test_animation_prompt_export_does_not_wait_for_generated_assets(tmp_path):
     assert job.status == "awaiting_manual_generation"
 
 
-def test_animation_export_maps_blueprint_to_persistent_kling_job(tmp_path):
+def test_animation_export_maps_blueprint_to_persistent_google_flow_job(tmp_path):
     profile = load_character_profile("aathirai")
     store = AnimationJobStore(tmp_path / "animation-jobs.sqlite3")
     registry = AnimationProviderRegistry()
-    registry.register(KlingManualProvider(job_store=store))
+    registry.register(GoogleFlowCLIProvider(job_store=store))
     orchestrator = make_orchestrator(
         tmp_path, lead_character_profile=profile, animation_registry=registry,
-        animation_output_directory=str(tmp_path / "kling"),
+        animation_output_directory=str(tmp_path / "flow"),
     )
     result = orchestrator.run()
     job = orchestrator.prepare_animation(result)
 
-    assert job.provider == "kling_manual"
+    assert job.provider == "google_flow_cli"
     assert job.status == "awaiting_manual_generation"
     assert job.metadata["credits_spent"] == 0
     assert job.artifact_path.is_file()
-    assert job.artifact_path.parent == tmp_path / "kling"
+    assert job.artifact_path.parent == tmp_path / "flow"
     assert store.get_job(job.job_id).episode_id == result.blueprint.episode_id
     import json
     package = json.loads(job.artifact_path.read_text(encoding="utf-8"))
@@ -213,14 +213,14 @@ def test_orchestrator_creates_and_binds_director_generated_supporting_characters
     memory = DirectorMemory(tmp_path / "director.sqlite3")
     director = DirectorCore(memory, MultiCastConceptProvider())
     registry = AnimationProviderRegistry()
-    registry.register(KlingManualProvider(
+    registry.register(GoogleFlowCLIProvider(
         job_store=AnimationJobStore(tmp_path / "animation-jobs.sqlite3")
     ))
     orchestrator = AutonomousProductionOrchestrator(
         director, ScreenplayEngine(MultiCastScreenplayProvider()),
         lead_character_profile=profile,
         animation_registry=registry,
-        animation_output_directory=str(tmp_path / "kling"),
+        animation_output_directory=str(tmp_path / "flow"),
         character_profile_directory=str(tmp_path / "character-profiles"),
     )
     result = orchestrator.run()
