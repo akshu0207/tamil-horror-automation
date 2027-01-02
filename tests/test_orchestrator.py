@@ -119,7 +119,7 @@ def test_orchestrator_binds_configured_character_before_screenplay(tmp_path):
     assert result.direction.scenes[0].performances[0].character == "ஆதிரை"
 
 
-def test_animation_export_has_no_intermediate_human_approval_gate(tmp_path):
+def test_google_flow_export_has_no_intermediate_human_approval_gate(tmp_path):
     profile = load_character_profile("aathirai")
     store = AnimationJobStore(tmp_path / "animation-jobs.sqlite3")
     registry = AnimationProviderRegistry()
@@ -133,7 +133,7 @@ def test_animation_export_has_no_intermediate_human_approval_gate(tmp_path):
     assert job.status == "awaiting_manual_generation"
 
 
-def test_animation_prompt_export_does_not_wait_for_generated_assets(tmp_path):
+def test_google_flow_prompt_export_does_not_wait_for_generated_assets(tmp_path):
     profile = load_character_profile("aathirai")
     orchestrator = make_orchestrator(tmp_path, lead_character_profile=profile)
     result = orchestrator.run()
