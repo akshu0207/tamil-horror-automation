@@ -1,6 +1,6 @@
 """Gmail OAuth sender for Kadhoviyam production notifications."""
 from __future__ import annotations
-import argparse, base64, mimetypes, os
+import argparse, base64, mimetypes, os, smtplib, ssl
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
@@ -60,6 +60,32 @@ def send_email(service: Any, *, recipient: str, subject: str, body: str, attachm
     raw = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
     result = service.users().messages().send(userId="me", body={"raw": raw}).execute()
     return {"message_id": str(result.get("id", "")), "thread_id": str(result.get("threadId", ""))}
+
+def send_email_smtp(
+    *, recipient: str, subject: str, body: str,
+    sender: str | None = None, app_password: str | None = None,
+) -> dict[str, str]:
+    """Send through Gmail SMTP using a local Google App Password (no OAuth client JSON)."""
+    from email.utils import make_msgid
+    from dotenv import load_dotenv
+    load_dotenv()
+    source = (sender or os.getenv("KADHOVIYAM_GMAIL_ADDRESS") or recipient).strip()
+    password = app_password or os.getenv("KADHOVIYAM_GMAIL_APP_PASSWORD", "")
+    if not source or "@" not in source or not recipient or "@" not in recipient:
+        raise ValueError("Valid Gmail sender and notification recipient addresses are required.")
+    if not password:
+        raise RuntimeError("Set KADHOVIYAM_GMAIL_APP_PASSWORD in your local .env file.")
+    if not subject.strip() or not body.strip():
+        raise ValueError("Email subject and body are required.")
+    message = EmailMessage()
+    message["From"], message["To"], message["Subject"] = source, recipient, subject.strip()
+    message["Message-ID"] = make_msgid()
+    message.set_content(body)
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context(), timeout=30) as server:
+        server.login(source, password)
+        server.send_message(message)
+    return {"message_id": message["Message-ID"], "thread_id": ""}
+
 
 def send_pipeline_notification(event: str, *, details: str, recipient: str | None = None, service: Any | None = None) -> dict[str, str]:
     from dotenv import load_dotenv
