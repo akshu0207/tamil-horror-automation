@@ -205,3 +205,20 @@ def test_shot_prompt_keeps_full_tamil_visual_identity_and_never_ages_up_a_minor(
     assert description in prompt
     assert "13-year-old adolescent; never age up" in prompt
     assert "young adult" not in prompt
+
+
+def test_stale_age_presentation_does_not_override_tamil_source_age():
+    from modules.director.character_profiles import CharacterProfile
+    from modules.director.models import CharacterBlueprint
+
+    description = "39 \\u0bb5\\u0baf\\u0ba4\\u0bc1; \\u0b95\\u0bc1\\u0b9f\\u0bcd\\u0b9f\\u0bc8\\u0baf\\u0bbe\\u0ba9 \\u0b89\\u0b9f\\u0bb2\\u0bcd."
+    visual = json.dumps({
+        "description": description,
+        "age_presentation": "25-year-old adult presentation; preserve age.",
+    }, ensure_ascii=False)
+    profile = CharacterProfile.from_blueprint(CharacterBlueprint(
+        name="Vasanthi", role="rental broker",
+        visual_identity=visual, character_id="vasanthi-stale-age-test",
+    ))
+
+    assert profile.age == 39
