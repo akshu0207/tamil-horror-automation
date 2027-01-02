@@ -9,32 +9,37 @@ The local notification outbox sends only important events:
 
 Routine progress, successful tests, and ordinary dashboard refreshes do not send email.
 
-## Recommended setup: Brevo (no Google Cloud or Gmail password)
+## Recommended setup: Brevo SMTP (no Google Cloud or Gmail password)
 
 1. Create a Brevo account and verify the sender address you want to send from.
-2. In Brevo, open **Settings → SMTP & API → API Keys** and create an API key.
-3. Add the key only to your local, git-ignored `.env` file:
+2. In Brevo, open **Settings → SMTP & API → SMTP**.
+3. Copy the exact **Login** shown under your SMTP settings. This is the SMTP username and may differ from your Brevo account email.
+4. Use your existing SMTP key. If you have not saved its full value, generate a new SMTP key and store it securely.
+5. Add the credentials only to your local, git-ignored `.env` file:
 
 ~~~dotenv
 KADHOVIYAM_NOTIFICATION_EMAIL=kadhoviyam@gmail.com
 KADHOVIYAM_GMAIL_ADDRESS=kadhoviyam@gmail.com
-BREVO_API_KEY=your_brevo_api_key
+BREVO_SMTP_LOGIN=your_brevo_smtp_login
+BREVO_SMTP_KEY=your_brevo_smtp_key
+BREVO_SMTP_HOST=smtp-relay.brevo.com
+BREVO_SMTP_PORT=587
 BREVO_SENDER_EMAIL=kadhoviyam@gmail.com
 BREVO_SENDER_NAME=Kadhoviyam
 KADHOVIYAM_FLOW_LOW_CREDITS_THRESHOLD=12
 ~~~
 
-The sender address must be verified in Brevo. The API key is not a Gmail password or SMTP password. Never paste it into ChatGPT, terminal screenshots, GitHub, or source files.
+The sender address must be verified in Brevo. Use the SMTP key as the SMTP password, not an API key, Gmail password, or Brevo account password. Never paste credentials into ChatGPT, terminal screenshots, GitHub, or source files.
 
-When `BREVO_API_KEY` is configured, the durable notification outbox uses Brevo first. Existing Gmail App Password and Gmail OAuth delivery remain available as fallbacks when Brevo is not configured. Your regular Gmail password is not used.
+The notification outbox uses Brevo SMTP first when both `BREVO_SMTP_LOGIN` and `BREVO_SMTP_KEY` are configured. Existing Gmail App Password and Gmail OAuth delivery remain available when Brevo SMTP is not configured. Your regular Gmail password is not used.
 
-To send one real test message from the local project after adding the key, run:
+To send one real test message from the local project after adding the credentials, run:
 
 ~~~powershell
 python -m modules.production_manager.brevo_notifications --test
 ~~~
 
-A returned Brevo message ID means Brevo accepted the request; check Gmail Inbox and Spam to confirm delivery. Do not use Brevo sandbox mode for this delivery test because sandbox mode intentionally sends no email.
+A successful SMTP response means Brevo accepted the message for relay; check Gmail Inbox and Spam to confirm delivery.
 
 ## Retry and inspect
 
@@ -55,5 +60,5 @@ The dashboard performs a read-only Flow balance check when it opens and whenever
 
 - Email bodies contain event summaries and review IDs, not raw YouTube comments or API keys.
 - The local Creator Studio URL is only reachable on the production computer; it is not a public approval link.
-- Notifications are best-effort email. A sent record means Gmail accepted the message, not that the recipient opened it.
+- Notifications are best-effort email. A sent record means the configured provider accepted the message for delivery, not that the recipient opened it.
 - The outbox deduplicates repeated event keys and keeps pending alerts for manual retry.
