@@ -127,8 +127,8 @@ def main() -> int:
     print(f"Animation package: {job.artifact_path}")
     print(job.message)
     print(f"Google Flow job status: {job.status}")
-    print(f"Generated clips: {len(job.metadata.get("completed_shots", []))}")
-    print(f"Reserved episode credit budget: {job.metadata.get("reserved_credit_budget", 0)}/{args.max_total_credits}")
+    print(f"Generated clips: {len(job.metadata.get('completed_shots', []))}")
+    print(f"Reserved episode credit budget: {job.metadata.get('reserved_credit_budget', 0)}/{args.max_total_credits}")
     print("OpenAI Director API: not called; the saved story artifact was reused.")
     return 0
 
