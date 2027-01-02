@@ -135,7 +135,10 @@ class OpenAIResponsesCreativeProvider:
         # UTF-8 byte count is intentionally used as a conservative token upper-bound
         # proxy for preflight budgeting; actual API usage is recorded after response.
         estimated_input_tokens = max(1, len(encoded))
-        self.usage_budget.ensure_within_budget(
+        # Reserve the full configured worst-case cost atomically before network I/O.
+        # If the request outcome is ambiguous (for example, a timeout), the reserve
+        # remains held rather than risking an untracked charge over the monthly cap.
+        reservation_id = self.usage_budget.reserve_request(
             self.model, estimated_input_tokens, self.max_output_tokens
         )
         request = Request(
@@ -159,8 +162,9 @@ class OpenAIResponsesCreativeProvider:
         if estimated_usage:
             input_tokens = estimated_input_tokens
             output_tokens = self.max_output_tokens
-        self.usage_budget.record_usage(
-            self.model, int(input_tokens), int(output_tokens), estimated=estimated_usage
+        self.usage_budget.settle_reservation(
+            reservation_id, self.model, int(input_tokens), int(output_tokens),
+            estimated=estimated_usage,
         )
 
         if result.get("status") != "completed":
