@@ -24,7 +24,7 @@ is the source footage needed for one week's Shorts and compilation; reused
 footage is counted once.
 
 ```powershell
-python -m modules.production_manager.google-flow_forecast `
+python -m modules.production_manager.google_flow_forecast `
   --start-date 2027-01-01 `
   --credits-per-generation 30 `
   --unique-clips-per-week 5 `
