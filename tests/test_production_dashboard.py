@@ -28,6 +28,9 @@ def test_dashboard_exposes_google_flow_and_latest_director_episode(tmp_path):
 
     assert payload["episodes"][0]["title"] == "மறைந்த முகவரி"
     assert payload["latest_budget"]["provider"] == "google_flow"
-    assert "Director pipeline" in DASHBOARD_HTML
+    assert "Creator Studio" in DASHBOARD_HTML
+    assert "Finished videos · your final review" in DASHBOARD_HTML
+    assert "Approve for publishing" in DASHBOARD_HTML
+    assert "Audience intelligence" in DASHBOARD_HTML
     assert "Google Flow" in DASHBOARD_HTML
     assert "Kling" not in DASHBOARD_HTML
