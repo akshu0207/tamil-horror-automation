@@ -157,6 +157,25 @@ def notify_review_ready(*, episode_id: str, review_ids: list[int], titles: list[
     )
 
 
+def notify_low_flow_credits(status: Any, *, threshold: int = 12,
+                           database: str | Path = "data/production.db") -> dict[str, Any] | None:
+    """Alert only on a known low balance; unknown/auth errors are never treated as zero."""
+    state = status.to_dict() if hasattr(status, "to_dict") else status
+    if not isinstance(state, dict) or state.get("status") != "available":
+        return None
+    balance = state.get("available_credits")
+    if not isinstance(balance, int) or isinstance(balance, bool) or balance < 0:
+        return None
+    if balance > max(0, threshold):
+        return None
+    profile = str(state.get("profile") or "unknown")
+    return notify_event(
+        "flow_credit_warning",
+        details=f"Google Flow profile: {profile}\\nAvailable credits: {balance}\\nAlert threshold: {max(0, threshold)}\\nThis is a read-only balance check; no credits were spent.",
+        dedupe_key=f"flow-low-credits:{profile}:{balance}", database=database,
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Retry pending Kadhoviyam email notifications.")
     parser.add_argument("--database", default="data/production.db")
