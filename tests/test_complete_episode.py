@@ -120,7 +120,7 @@ def test_finalizer_waits_for_truthful_rights_metadata_then_requests_final_review
         "report_path": "render-report.json",
     })
     result = complete_episode(
-        artifact, package, kling_inbox=inbox, rights_file=rights_file,
+        artifact, package, flow_inbox=inbox, rights_file=rights_file,
         week_start=date(2027, 1, 4), database=tmp_path / "production.db",
         output_directory=output,
     )
@@ -145,7 +145,7 @@ def test_finalizer_reports_missing_flow_shots_without_generating_voice(tmp_path,
         lambda *a, **k: (_ for _ in ()).throw(AssertionError("voice should not start")),
     )
     result = complete_episode(
-        artifact, package, kling_inbox=inbox, rights_file=tmp_path / "rights.json",
+        artifact, package, flow_inbox=inbox, rights_file=tmp_path / "rights.json",
         database=tmp_path / "production.db", output_directory=tmp_path / "output",
     )
     assert result["status"] == "waiting_for_flow_clips"
