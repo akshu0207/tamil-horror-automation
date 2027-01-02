@@ -113,12 +113,30 @@ def test_finalizer_waits_for_truthful_rights_metadata_then_requests_final_review
         })
     rights_file.write_text(json.dumps(template), encoding="utf-8")
 
-    monkeypatch.setattr(pipeline, "render_weekly_release", lambda *a, **k: {
-        "all_technical_qc_passed": True,
-        "shorts": [{"content_key": f"short-{n}"} for n in range(1, 6)],
-        "compilation": {"content_key": "weekend-full"},
-        "report_path": "render-report.json",
-    })
+    rendered_paths = {}
+    def fake_render(*args, **kwargs):
+        shorts = []
+        for n in range(1, 6):
+            path = tmp_path / f"short-{n}.mp4"
+            path.write_bytes(b"finished-short")
+            rendered_paths[f"short-{n}"] = path
+            shorts.append({
+                "content_key": f"short-{n}", "video_path": str(path),
+                "qc": {"passed": True, "width": 1080, "height": 1920},
+            })
+        compilation_path = tmp_path / "weekend-full.mp4"
+        compilation_path.write_bytes(b"finished-compilation")
+        rendered_paths["weekend-full"] = compilation_path
+        return {
+            "all_technical_qc_passed": True,
+            "shorts": shorts,
+            "compilation": {
+                "content_key": "weekend-full", "video_path": str(compilation_path),
+                "qc": {"passed": True, "width": 1920, "height": 1080},
+            },
+            "report_path": "render-report.json",
+        }
+    monkeypatch.setattr(pipeline, "render_weekly_release", fake_render)
     result = complete_episode(
         artifact, package, flow_inbox=inbox, rights_file=rights_file,
         week_start=date(2027, 1, 4), database=tmp_path / "production.db",
@@ -128,6 +146,12 @@ def test_finalizer_waits_for_truthful_rights_metadata_then_requests_final_review
     assert result["status"] == "awaiting_final_video_review"
     assert result["audio"]["reused"] is True
     assert len(result["pending_youtube_approval_targets"]) == 6
+    assert len(result["creator_studio_review_ids"]) == 6
+    from modules.production_manager.creator_studio import CreatorStudioStore
+    reviews = CreatorStudioStore(tmp_path / "production.db").list_reviews()
+    assert len(reviews) == 6
+    assert all(item["status"] == "pending" and item["video_available"] for item in reviews)
+    assert {item["content_key"] for item in reviews} == {f"short-{n}" for n in range(1, 6)} | {"weekend-full"}
     store = ProductionStore(tmp_path / "production.db")
     assert store.approval_status("youtube_upload", "episode-finalize-001-short-01") == "pending"
     assert store.approval_status("youtube_upload", "episode-finalize-001-weekend-compilation") == "pending"
