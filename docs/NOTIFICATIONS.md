@@ -9,24 +9,32 @@ The local notification outbox sends only important events:
 
 Routine progress, successful tests, and ordinary dashboard refreshes do not send email.
 
-## Recommended setup: Gmail App Password (no Google Cloud project)
+## Recommended setup: Brevo (no Google Cloud or Gmail password)
 
-1. Use the dedicated channel Gmail account: kadhoviyam@gmail.com.
-2. In that Google Account, enable 2-Step Verification if it is not already enabled.
-3. If Google offers App passwords for the account, create one for Kadhoviyam. App Passwords are not available for every account or security configuration.
-4. Copy .env.example to .env if you have not already done so.
-5. Set these values in your local, git-ignored .env:
+1. Create a Brevo account and verify the sender address you want to send from.
+2. In Brevo, open **Settings → SMTP & API → API Keys** and create an API key.
+3. Add the key only to your local, git-ignored `.env` file:
 
 ~~~dotenv
 KADHOVIYAM_NOTIFICATION_EMAIL=kadhoviyam@gmail.com
 KADHOVIYAM_GMAIL_ADDRESS=kadhoviyam@gmail.com
-KADHOVIYAM_GMAIL_APP_PASSWORD=your-16-character-app-password
+BREVO_API_KEY=your_brevo_api_key
+BREVO_SENDER_EMAIL=kadhoviyam@gmail.com
+BREVO_SENDER_NAME=Kadhoviyam
 KADHOVIYAM_FLOW_LOW_CREDITS_THRESHOLD=12
 ~~~
 
-Use the App Password, not the normal Gmail password. Do not paste it into ChatGPT, terminal screenshots, GitHub, or source files. The sender strips spaces from a copied App Password before connecting to Gmail SMTP over SSL.
+The sender address must be verified in Brevo. The API key is not a Gmail password or SMTP password. Never paste it into ChatGPT, terminal screenshots, GitHub, or source files.
 
-If App passwords are unavailable for this account, the existing Gmail API OAuth sender remains available as an alternative. It requires the local OAuth client JSON and Gmail API authorization; no credentials or tokens belong in Git.
+When `BREVO_API_KEY` is configured, the durable notification outbox uses Brevo first. Existing Gmail App Password and Gmail OAuth delivery remain available as fallbacks when Brevo is not configured. Your regular Gmail password is not used.
+
+To send one real test message from the local project after adding the key, run:
+
+~~~powershell
+python -m modules.production_manager.brevo_notifications --test
+~~~
+
+A returned Brevo message ID means Brevo accepted the request; check Gmail Inbox and Spam to confirm delivery. Do not use Brevo sandbox mode for this delivery test because sandbox mode intentionally sends no email.
 
 ## Retry and inspect
 
