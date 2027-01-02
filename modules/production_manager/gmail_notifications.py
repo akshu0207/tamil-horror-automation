@@ -1,6 +1,6 @@
 """Gmail OAuth sender for Kadhoviyam production notifications."""
 from __future__ import annotations
-import argparse, base64, os
+import argparse, base64, mimetypes, os
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
@@ -40,7 +40,7 @@ def build_gmail_service(client_secrets_file="secrets/youtube-client-secret.json"
         pass
     return build("gmail", "v1", credentials=credentials, cache_discovery=False)
 
-def send_email(service: Any, *, recipient: str, subject: str, body: str) -> dict[str, str]:
+def send_email(service: Any, *, recipient: str, subject: str, body: str, attachment_path: str | None = None) -> dict[str, str]:
     if not recipient or "@" not in recipient:
         raise ValueError("A valid notification recipient email is required.")
     if not subject.strip() or not body.strip():
@@ -48,6 +48,15 @@ def send_email(service: Any, *, recipient: str, subject: str, body: str) -> dict
     message = EmailMessage()
     message["To"], message["Subject"] = recipient, subject.strip()
     message.set_content(body)
+    if attachment_path:
+        attachment = Path(attachment_path)
+        if not attachment.is_file():
+            raise FileNotFoundError(f"Email attachment not found: {attachment}")
+        if attachment.stat().st_size > 18 * 1024 * 1024:
+            raise ValueError("Video preview is larger than the 18 MB email attachment limit.")
+        mime_type, _ = mimetypes.guess_type(attachment.name)
+        maintype, subtype = (mime_type or "application/octet-stream").split("/", 1)
+        message.add_attachment(attachment.read_bytes(), maintype=maintype, subtype=subtype, filename=attachment.name)
     raw = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
     result = service.users().messages().send(userId="me", body={"raw": raw}).execute()
     return {"message_id": str(result.get("id", "")), "thread_id": str(result.get("threadId", ""))}
@@ -63,6 +72,36 @@ def send_pipeline_notification(event: str, *, details: str, recipient: str | Non
     label = event.replace("_", " ").strip().title()
     return send_email(service, recipient=target, subject=f"Kadhoviyam · {label}",
                       body=f"Kadhoviyam production update\n\nEvent: {label}\n\n{details.strip()}\n")
+
+def send_review_preview_notification(
+    *, review_id: int, title: str, video_path: str, thumbnail_path: str = "",
+    recipient: str | None = None, service: Any | None = None,
+) -> dict[str, str]:
+    """Email the completed video as an attachment for the creator's review."""
+    from dotenv import load_dotenv
+    load_dotenv()
+    target = (recipient or os.getenv("KADHOVIYAM_NOTIFICATION_EMAIL", "")).strip()
+    if not target:
+        raise RuntimeError("Set KADHOVIYAM_NOTIFICATION_EMAIL in your local .env file.")
+    video = Path(video_path)
+    if not video.is_file():
+        raise FileNotFoundError(f"Finished video was not found: {video}")
+    if video.stat().st_size > 18 * 1024 * 1024:
+        raise ValueError("Video preview is larger than 18 MB; use the Creator Studio dashboard to review this file.")
+    if service is None:
+        service = build_gmail_service()
+    body = (
+        f"A finished Kadhoviyam video is ready for your approval.\\n\\n"
+        f"Review ID: {review_id}\\nTitle: {title}\\n"
+        f"Decision: Open Creator Studio at http://127.0.0.1:8765 and approve or reject the pending review.\\n\\n"
+        "The MP4 preview is attached. Approval is not automatic from this email; "
+        "please record your decision in Creator Studio."
+    )
+    return send_email(
+        service, recipient=target, subject=f"Kadhoviyam · Video ready for review · {title}",
+        body=body, attachment_path=str(video),
+    )
+
 
 def main() -> int:
     from dotenv import load_dotenv
