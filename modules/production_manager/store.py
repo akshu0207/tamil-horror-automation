@@ -1,6 +1,6 @@
 """SQLite-backed production ledger for AI Director.
 
-The ledger stores plans and observed production events. It never calls Kling,
+The ledger stores plans and observed production events. It never calls Google Flow,
 spends credits, or publishes content; external actions require separate approval.
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ class ProductionStore:
         CREATE TABLE IF NOT EXISTS monthly_budgets (
             id INTEGER PRIMARY KEY,
             month TEXT NOT NULL UNIQUE,
-            provider TEXT NOT NULL DEFAULT 'kling',
+            provider TEXT NOT NULL DEFAULT 'google_flow',
             credits_granted INTEGER NOT NULL CHECK (credits_granted >= 0),
             credits_expire_on TEXT,
             reserve_percent REAL NOT NULL DEFAULT 15 CHECK (reserve_percent >= 0 AND reserve_percent < 100),
@@ -115,6 +115,8 @@ class ProductionStore:
                 db.execute('ALTER TABLE footage_assets ADD COLUMN sha256 TEXT')
             if 'file_size_bytes' not in columns:
                 db.execute('ALTER TABLE footage_assets ADD COLUMN file_size_bytes INTEGER')
+            # Migrate legacy manually-recorded provider labels to the active provider.
+            db.execute("UPDATE monthly_budgets SET provider='google_flow' WHERE provider='kling'")
 
     @staticmethod
     def _now() -> str:
@@ -318,7 +320,7 @@ class ProductionStore:
             for table in ("episodes", "content_items", "shots", "approvals", "generations", "footage_assets"):
                 counts[table] = int(db.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"])
             budget = db.execute(
-                "SELECT month, credits_granted, credits_expire_on, reserve_percent, verified_at FROM monthly_budgets ORDER BY month DESC LIMIT 1"
+                "SELECT month, provider, credits_granted, credits_expire_on, reserve_percent, verified_at FROM monthly_budgets ORDER BY month DESC LIMIT 1"
             ).fetchone()
             recent = db.execute(
                 "SELECT event_type, entity_key, payload_json, created_at FROM audit_events ORDER BY id DESC LIMIT 10"
