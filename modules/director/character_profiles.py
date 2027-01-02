@@ -114,11 +114,27 @@ class CharacterProfile:
                 if match:
                     visual[field] = match.group(1)
         age_text = " ".join(str(value) for value in visual.values() if isinstance(value, str))
+        source_text = " ".join((str(character.role), str(character.visual_identity), age_text))
         import re
-        match = re.search(r"\b(1[8-9]|[2-9][0-9])[- ]year[- ]old\b", age_text, re.IGNORECASE)
-        age = int(match.group(1)) if match else 25
+        match = re.search(r"\\b(\\d{1,2})[- ]year[- ]old\\b", source_text, re.IGNORECASE)
+        if match:
+            age = int(match.group(1))
+        else:
+            tamil_age_word = "\\u0bb5\\u0baf\\u0ba4\\u0bc1"
+            tamil_age = re.search(r"(\\d{1,2})\\s*" + re.escape(tamil_age_word), source_text)
+            if tamil_age:
+                age = int(tamil_age.group(1))
+            else:
+                tamil_thirteen = "\\u0baa\\u0ba4\\u0bbf\\u0ba9\\u0bcd\\u0bae\\u0bc2\\u0ba9\\u0bcd\\u0bb1\\u0bc1"
+                age = 13 if tamil_thirteen in source_text else 25
         style = visual.get("style", "Cinematic 3D anime horror with natural human proportions.")
         description = character.visual_identity
+        if age < 13:
+            age_presentation = f"{age}-year-old child; preserve the exact age and child-appropriate appearance; never depict as an adult."
+        elif age < 18:
+            age_presentation = f"{age}-year-old adolescent; preserve the exact age and age-appropriate appearance; never age up."
+        else:
+            age_presentation = f"{age}-year-old adult; preserve the exact age and appearance; never age-shift."
         generation_prompt = (
             "Create an original reusable cinematic 3D anime character reference sheet in vertical 9:16. "
             f"Character: {character.name}. Role: {character.role}. Visual identity: {description}. "
@@ -149,7 +165,7 @@ class CharacterProfile:
                 **visual,
                 "style": style,
                 "description": description,
-                "age_presentation": f"{age}-year-old adult presentation; preserve the character's specified age.",
+                "age_presentation": age_presentation,
             },
             performance_rules=(
                 "Preserve face shape, skin tone, hair silhouette, body proportions and signature wardrobe.",
