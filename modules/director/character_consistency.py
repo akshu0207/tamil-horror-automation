@@ -146,13 +146,17 @@ class CharacterConsistencyEngine:
             "beautify, stylise differently, or substitute another character. "
             f"SCENE ACTION: {scene_description.strip()}.{variation_note} "
             f"NEGATIVE CONSTRAINTS: {spec.negative_prompt} "
+            "NO-ON-SCREEN-TEXT LOCK: create clean cinematic footage only. Never add or "
+            "reproduce any words, lettering, captions, subtitles, title cards, logos, "
+            "watermarks, interface elements, graphic overlays, or typography. If any "
+            "writing or wording appears in a visual reference or benchmark, treat it as "
+            "irrelevant artefact and do not copy it. Do not invent text. "
             + (
-                f"VISUAL BENCHMARK: use the creator-selected first Flow clip at "
-                f"{spec.reference_video_path} as the preferred style, lighting, framing, "
-                "and natural-performance reference when the generation interface supports "
-                "video references. If it does not, use extracted frames from that clip "
-                "alongside the approved master image. "
-                if spec.reference_video_path else ""
+                "STYLE-ONLY BENCHMARK RULE: the creator-selected Aathirai benchmark may "
+                "inform visual mood, lighting, camera language and natural performance only; "
+                "its wording and any visible text are explicitly excluded. The approved "
+                "master image and written character bible remain the identity authority. "
+                if profile.character_id == "aathirai" else ""
             )
             + (
                 "HAIR CANON: exactly one single long black braid, one continuous plait; "
