@@ -167,9 +167,28 @@ def test_google_flow_provider_exports_guarded_commands_without_running_them(tmp_
     assert "--profile" in argv
     assert argv[argv.index("--profile") + 1] == "flow-test"
     assert "--duration" not in argv
+    assert "ON-SCREEN TEXT EXCLUSION" in argv[4]
+    assert "Do not create or reproduce visible words" in argv[4]
     assert command["output_file"].endswith("village-walk.mp4")
     assert "unofficial" in package["usage_note"].lower()
     assert provider.get_status(job.job_id) == job
+
+
+def test_google_flow_rejects_aathirai_benchmark_video_as_generation_reference(tmp_path):
+    request = make_request(tmp_path)
+    request = AnimationRequest(
+        episode_id=request.episode_id,
+        profile=request.profile,
+        scenes=request.scenes,
+        output_path=tmp_path / "flow" / "benchmark-rejected.json",
+        reference_image="assets/characters/aathirai/visual-benchmark-first-flow.mp4",
+        duration_seconds=request.duration_seconds,
+    )
+    provider = GoogleFlowCLIProvider(
+        job_store=AnimationJobStore(tmp_path / "jobs.sqlite3"), profile="flow-test"
+    )
+    with pytest.raises(ValueError, match="benchmark videos.*never accepted"):
+        provider.submit(request)
 
 
 def test_google_flow_provider_rejects_zero_credit_cap():
