@@ -44,7 +44,7 @@ input,textarea,select{width:100%;background:#0e1420;border:1px solid var(--line)
 textarea{min-height:94px;resize:vertical}button{background:var(--accent);color:#171326;border:0;border-radius:9px;padding:11px 16px;font-weight:750;cursor:pointer;margin-top:14px}
 button:disabled{opacity:.5;cursor:wait}.notice{margin-top:12px;color:var(--good);min-height:22px}
 .event{padding:11px 0;border-bottom:1px solid var(--line)}.event:last-child{border:0}
-.event strong{display:block}.event small{color:var(--muted)}.empty{color:var(--muted);padding:12px 0}
+.event strong{display:block}.event small{color:var(--muted)}.empty{color:var(--muted);padding:12px 0}.cols.section,#metadataDrafts,#creditAdvisor,#productionActivity{display:none}
 footer{color:var(--muted);font-size:12px;margin-top:24px}
 @media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
 </style></head>
@@ -52,7 +52,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <div class="top"><div><div class="eyebrow">ஆதிரை · AI HORROR CHANNEL</div><h1>Creator Studio</h1><p class="sub">Your releases, final approvals, audience performance and what the Director plans next.</p></div><div class="pill">YOU HAVE THE FINAL SAY</div></div>
 <div class="grid" id="metrics"><div class="card">Loading production data…</div></div>
 <section class="card section"><h2>Creator overview</h2><div id="creatorOverview" class="muted">Loading release decisions…</div></section><section class="card section"><h2>Finished videos · your final review</h2><p class="muted">Approve or reject completed videos here. Approval does not automatically publish anything.</p><div id="creatorReviews" class="muted">No videos waiting for review.</div></section>
-<section class="card section"><h2>Weekly release calendar</h2><div id="schedule" class="muted">No releases planned yet.</div></section>
+<section class="card section"><h2>AI release roadmap · planned dates</h2><div id="schedule" class="muted">No releases planned yet.</div></section>
 <div class="cols section">
 <section class="card"><h2>Create a weekly release plan</h2>
 <form id="releaseForm">
@@ -91,7 +91,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <button type="submit">Request approval</button><div class="notice" id="approvalNotice"></div></form>
 <div id="approvalList" class="muted"></div>
 </section></div>
-<section class="card section"><h2>Submit finished video for your review</h2><form id="reviewForm"><label>Release key</label><input name="content_key" required placeholder="aathirai-001-short-01"><label>Video title</label><input name="title" required><label>Finished video path</label><input name="video_path" required placeholder="output\\final\\episode.mp4"><label>Thumbnail path (optional)</label><input name="thumbnail_path"><label>Description draft</label><textarea name="description"></textarea><label>Rights status</label><select name="rights_status"><option>unverified</option><option>needs_review</option><option>original</option><option>licensed</option><option>public_domain</option><option>permission_granted</option></select><label>AI checks (JSON)</label><textarea name="ai_checks" placeholder='{"visual_continuity":"pass","audio_quality":"pass","rights":"needs_human_review"}'></textarea><button type="submit">Add to review queue</button><span id="reviewNotice" class="notice"></span></form></section><section class="card section"><h2>YouTube publishing pack · draft only</h2>
+<section class="card section"><h2>Submit finished video for your review</h2><form id="reviewForm"><label>Release key</label><input name="content_key" required placeholder="aathirai-001-short-01"><label>Video title</label><input name="title" required><label>Finished video path</label><input name="video_path" required placeholder="output\\final\\episode.mp4"><label>Thumbnail path (optional)</label><input name="thumbnail_path"><label>Description draft</label><textarea name="description"></textarea><label>Rights status</label><select name="rights_status"><option>unverified</option><option>needs_review</option><option>original</option><option>licensed</option><option>public_domain</option><option>permission_granted</option></select><label>AI checks (JSON)</label><textarea name="ai_checks" placeholder='{"visual_continuity":"pass","audio_quality":"pass","rights":"needs_human_review"}'></textarea><button type="submit">Add to review queue</button><span id="reviewNotice" class="notice"></span></form></section><section class="card section" id="metadataDrafts"><h2>YouTube publishing pack · draft only</h2>
 <form id="publishingForm">
 <label>Video title</label><input name="title" required placeholder="அந்த வீடு விழித்தது">
 <label>Synopsis</label><textarea name="synopsis" required placeholder="A short accurate summary of this episode…"></textarea>
@@ -102,7 +102,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <label>Episode number (optional)</label><input name="episode_number" type="number" min="1">
 <button type="submit">Create metadata draft</button><div class="notice" id="publishingNotice"></div>
 </form><div id="publishingResult" class="muted"></div></section>
-<section class="card section"><h2>Release calendar · credit advisor</h2>
+<section class="card section" id="creditAdvisor"><h2>Release calendar · credit advisor</h2>
 <form id="advisorForm">
 <label>Forecast start date</label><input name="start_date" type="date" required>
 <label>Planning days</label><input name="days" type="number" min="1" max="31" value="28" required>
@@ -111,8 +111,8 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <label>Expected attempts per clip</label><input name="attempts_per_clip" type="number" min="1" value="1" required>
 <button type="submit">Check calendar against budget</button><div class="notice" id="advisorNotice"></div>
 </form><div id="advisorResult" class="muted"></div></section>
-<section class="card section"><h2>YouTube audience intelligence</h2><div id="youtubeSummary" class="muted">No channel sync yet. Run the read-only YouTube sync to populate this section.</div></section>
-<section class="card section"><h2>Recent production activity</h2><div id="events" class="muted">Loading…</div></section>
+<section class="card section"><h2>Audience performance · YouTube</h2><div id="youtubeSummary" class="muted">No channel sync yet. Run the read-only YouTube sync to populate this section.</div></section>
+<section class="card section" id="productionActivity"><h2>Recent production activity</h2><div id="events" class="muted">Loading…</div></section>
 <footer>Safety: this local dashboard cannot generate videos, spend credits, or upload from the dashboard. The separate YouTube publishing CLI requires an approved upload record; scheduling/public visibility is explicitly reviewed.</footer>
 </main>
 <script>
