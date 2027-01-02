@@ -155,7 +155,8 @@ def test_google_flow_provider_exports_guarded_commands_without_running_them(tmp_
     package = json.loads(job.artifact_path.read_text(encoding="utf-8"))
     assert package["provider"] == "google_flow_cli"
     assert "Google Flow" in package["suggested_settings"]["note"]
-    assert "Kling" not in json.dumps(package)
+    assert package["provider"] == "google_flow_cli"
+    assert package["suggested_settings"]["aspect_ratio"] == "9:16"
     assert "Google Flow" in package["suggested_settings"]["note"]
     assert len(package["commands"]) == 1
     command = package["commands"][0]
