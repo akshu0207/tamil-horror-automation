@@ -45,3 +45,6 @@ secrets/youtube-client-secret*.json
 data/youtube-token*.json
 token.json
 client_secret*.json
+
+# Gmail OAuth refresh tokens (never commit account tokens)
+secrets/gmail-send-token*.json
