@@ -1,4 +1,4 @@
-"""Gmail OAuth sender for KadhaiVerse production notifications."""
+"""Gmail OAuth sender for Kadhoviyam production notifications."""
 from __future__ import annotations
 import argparse, base64, os
 from email.message import EmailMessage
@@ -55,27 +55,27 @@ def send_email(service: Any, *, recipient: str, subject: str, body: str) -> dict
 def send_pipeline_notification(event: str, *, details: str, recipient: str | None = None, service: Any | None = None) -> dict[str, str]:
     from dotenv import load_dotenv
     load_dotenv()
-    target = (recipient or os.getenv("KADHAIVERSE_NOTIFICATION_EMAIL", "")).strip()
+    target = (recipient or os.getenv("KADHOVIYAM_NOTIFICATION_EMAIL", "")).strip()
     if not target:
-        raise RuntimeError("Set KADHAIVERSE_NOTIFICATION_EMAIL in your local .env file.")
+        raise RuntimeError("Set KADHOVIYAM_NOTIFICATION_EMAIL in your local .env file.")
     if service is None:
         service = build_gmail_service()
     label = event.replace("_", " ").strip().title()
-    return send_email(service, recipient=target, subject=f"KadhaiVerse · {label}",
-                      body=f"KadhaiVerse production update\n\nEvent: {label}\n\n{details.strip()}\n")
+    return send_email(service, recipient=target, subject=f"Kadhoviyam · {label}",
+                      body=f"Kadhoviyam production update\n\nEvent: {label}\n\n{details.strip()}\n")
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Authorise Gmail and send a KadhaiVerse test notification.")
+    parser = argparse.ArgumentParser(description="Authorise Gmail and send a Kadhoviyam test notification.")
     parser.add_argument("--client-secrets", default="secrets/youtube-client-secret.json")
     parser.add_argument("--token-file", default="secrets/gmail-send-token.json")
-    parser.add_argument("--recipient", default=os.getenv("KADHAIVERSE_NOTIFICATION_EMAIL", ""))
+    parser.add_argument("--recipient", default=os.getenv("KADHOVIYAM_NOTIFICATION_EMAIL", ""))
     parser.add_argument("--test", action="store_true")
     args = parser.parse_args()
     if not args.test:
         parser.error("Use --test to send a single test email after OAuth consent.")
     service = build_gmail_service(args.client_secrets, args.token_file)
-    result = send_email(service, recipient=args.recipient, subject="KadhaiVerse · Gmail connection test",
-                        body="Gmail OAuth is connected to your local KadhaiVerse production project.\n\nThis is a test notification.")
+    result = send_email(service, recipient=args.recipient, subject="Kadhoviyam · Gmail connection test",
+                        body="Gmail OAuth is connected to your local Kadhoviyam production project.\n\nThis is a test notification.")
     print(f"Test email accepted by Gmail. Message ID: {result['message_id']}")
     return 0
 
