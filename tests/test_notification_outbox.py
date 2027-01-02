@@ -83,3 +83,26 @@ def test_low_flow_credit_alert_only_triggers_for_known_low_balance(tmp_path, mon
     assert result["pending"] == 1
     outbox = NotificationOutbox(database)
     assert outbox.list_notifications()[0]["event"] == "flow_credit_warning"
+
+
+
+def test_outbox_prefers_smtp_when_app_password_is_configured(tmp_path, monkeypatch):
+    from modules.production_manager import gmail_notifications
+
+    monkeypatch.setenv("KADHOVIYAM_NOTIFICATION_EMAIL", "kadhoviyam@gmail.com")
+    monkeypatch.setenv("KADHOVIYAM_GMAIL_APP_PASSWORD", "local-app-password")
+    outbox = NotificationOutbox(tmp_path / "production.db")
+    outbox.enqueue(
+        "review_ready", subject="Ready for review", body="Six videos are ready.",
+        dedupe_key="review-ready:episode-smtp",
+    )
+    captured = {}
+    monkeypatch.setattr(
+        gmail_notifications, "send_email_smtp",
+        lambda **kwargs: captured.update(kwargs) or {"message_id": "smtp-message", "thread_id": ""},
+    )
+    result = outbox.flush()
+    assert result["sent"] == 1
+    assert captured["recipient"] == "kadhoviyam@gmail.com"
+    assert captured["subject"] == "Ready for review"
+    assert outbox.list_notifications()[0]["message_id"] == "smtp-message"
