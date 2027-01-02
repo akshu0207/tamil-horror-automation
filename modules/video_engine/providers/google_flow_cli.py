@@ -1,12 +1,16 @@
-"""Google Flow CLI package adapter.
+"""Automatic Google Flow image-to-video execution through the local gflow CLI.
 
-This adapter prepares shot-specific gflow-cli commands but never executes them.
-The third-party gflow-cli tool is an unofficial browser automation client, not a
-Google-supported API. Each command has an explicit per-clip credit cap.
+The CLI is an unofficial third-party browser client, not a Google API. Each
+shot is submitted sequentially with a hard credit quote cap. Uncertain failures
+are never retried automatically because the provider may already have billed.
 """
 from __future__ import annotations
 
+import json
 import os
+import re
+import shutil
+import subprocess
 from pathlib import Path
 from uuid import uuid4
 
@@ -16,7 +20,7 @@ from modules.video_engine.providers.base import AnimationJob, AnimationRequest
 
 
 class GoogleFlowCLIProvider:
-    """Prepare Google Flow image-to-video commands for deliberate manual execution."""
+    """Generate and collect every shot using the locally authenticated gflow profile."""
 
     provider_id = "google_flow_cli"
 
@@ -27,17 +31,23 @@ class GoogleFlowCLIProvider:
         *,
         profile: str | None = None,
         model: str = "veo-lite",
-        max_credits_per_clip: int = 12,
+        max_credits_per_clip: int = 3,
+        max_total_credits: int = 30,
+        command_timeout_seconds: int = 900,
     ) -> None:
         if not model.strip():
             raise ValueError("Google Flow model is required.")
-        if max_credits_per_clip < 1:
-            raise ValueError("max_credits_per_clip must be at least 1.")
+        if max_credits_per_clip < 1 or max_total_credits < 1:
+            raise ValueError("Flow credit limits must be positive.")
+        if command_timeout_seconds < 60:
+            raise ValueError("command_timeout_seconds must be at least 60.")
         self.package_builder = package_builder or GoogleFlowPackageBuilder()
         self.job_store = job_store or AnimationJobStore()
-        self.profile = profile or os.getenv("TAMIL_HORROR_FLOW_PROFILE", "flow-test")
+        self.profile = profile or os.getenv("TAMIL_HORROR_FLOW_PROFILE", "default")
         self.model = model
         self.max_credits_per_clip = max_credits_per_clip
+        self.max_total_credits = max_total_credits
+        self.command_timeout_seconds = command_timeout_seconds
 
     @staticmethod
     def _to_provider_job(record) -> AnimationJob:
@@ -48,6 +58,29 @@ class GoogleFlowCLIProvider:
             artifact_path=Path(record.artifact_path) if record.artifact_path else None,
             message=record.message,
             metadata=record.metadata,
+        )
+
+    @staticmethod
+    def _resolve_reference(shot, project_root: Path) -> Path:
+        for value in shot.reference_images:
+            candidate = Path(value).expanduser()
+            if not candidate.is_absolute():
+                candidate = project_root / candidate
+            if candidate.is_file() and candidate.suffix.casefold() in {".png", ".jpg", ".jpeg", ".webp"}:
+                return candidate.resolve()
+
+        # Scene key art is the safe fallback when a supporting character has no
+        # generated reference sheet yet. Never pass a missing placeholder path to Flow.
+        match = re.match(r"scene-(\d+)", shot.shot_id)
+        if match:
+            scene_number = int(match.group(1))
+            for suffix in (".jpg", ".jpeg", ".png", ".webp"):
+                candidate = project_root / "assets" / "visuals" / f"scene_{scene_number:02d}{suffix}"
+                if candidate.is_file():
+                    return candidate.resolve()
+        raise ValueError(
+            f"No existing image reference for {shot.shot_id}; character references and "
+            "assets/visuals/scene_NN images were both checked."
         )
 
     def submit(self, request: AnimationRequest) -> AnimationJob:
@@ -61,108 +94,151 @@ class GoogleFlowCLIProvider:
         )
         payload = package.to_dict()
         payload["provider"] = self.provider_id
-        # Replace legacy provider metadata inherited from the shared shot builder.
-        # Google Flow controls and credit costs are account-specific; never advertise
-        # Legacy provider settings or imply that a particular duration is available.
-        payload["suggested_settings"] = {
-            "mode": "image_to_video",
-            "aspect_ratio": "9:16",
-            "sound_generation": False,
-            "note": (
-                "Google Flow image-to-video. Check the current model, duration options, "
-                "credit quote, and commercial-use terms in Flow before each generation."
-            ),
-        }
         payload["provider_notes"] = {
             "client": "gflow-cli",
             "support_status": "unofficial third-party browser automation; not a Google API",
-            "execution": "manual; this adapter never launches generation",
+            "execution": "automatic, sequential, local process",
             "model": self.model,
+            "profile": self.profile,
             "aspect_ratio": "9:16",
-            "duration": "Flow account default; duration flag intentionally omitted",
             "max_credits_per_clip": self.max_credits_per_clip,
-            "credit_policy": "Each command is protected by --max-credits; inspect the quote before allowing submission.",
+            "max_total_credits": self.max_total_credits,
+            "credit_policy": "Worst-case per-shot caps are reserved against one episode budget; gflow refuses unreadable or over-cap quotes before submit.",
         }
 
-        clip_directory = request.output_path.parent / "clips"
+        artifact = Path(request.output_path).expanduser()
+        artifact.parent.mkdir(parents=True, exist_ok=True)
+        clip_directory = artifact.parent / "clips" / request.episode_id
+        clip_directory.mkdir(parents=True, exist_ok=True)
+        project_root = Path.cwd()
         commands = []
         for shot in package.shots:
-            reference = (
-                shot.reference_images[0]
-                if shot.reference_images
-                else package.reference_image
-            )
-            if not reference:
-                raise ValueError(
-                    f"Google Flow image-to-video needs a reference image for shot {shot.shot_id}."
-                )
-            reference_path = Path(reference).expanduser()
-            if reference_path.suffix.casefold() not in {".png", ".jpg", ".jpeg", ".webp"}:
-                raise ValueError(
-                    f"Google Flow shot {shot.shot_id} requires an image reference; "
-                    "benchmark videos and other video files are never accepted as references."
-                )
-            if not reference_path.is_absolute():
-                reference_path = (Path.cwd() / reference_path).resolve()
+            reference = self._resolve_reference(shot, project_root)
+            output_path = clip_directory / f"{shot.shot_id}.mp4"
             prompt = shot.prompt
             if shot.negative_prompt:
                 prompt += "\n\nAvoid: " + shot.negative_prompt
             prompt += (
                 "\n\nON-SCREEN TEXT EXCLUSION: Generate clean cinematic footage only. "
-                "Do not create or reproduce visible words, captions, subtitles, title cards, "
-                "logos, watermarks, interface elements, or graphic overlays. Ignore any "
-                "wording or overlays that may appear in visual style references."
+                "Do not create visible words, captions, subtitles, title cards, logos, "
+                "watermarks, interfaces, graphic overlays, or typography."
             )
-            output_path = (clip_directory / f"{shot.shot_id}.mp4").as_posix()
-            argv = [
-                "gflow", "video", "i2v", str(reference_path), prompt,
-                "--model", self.model,
-                "--aspect", "9:16",
-                "--count", "1",
-                "--max-credits", str(self.max_credits_per_clip),
-                "--profile", self.profile,
-                "--out-file", output_path,
-            ]
             commands.append({
                 "shot_id": shot.shot_id,
-                "reference_image": str(reference_path),
-                "output_file": output_path,
-                "argv": argv,
-                "duration_flag": None,
-                "note": "Run only after checking the current Flow credit quote and available balance.",
+                "reference_image": str(reference),
+                "output_file": str(output_path),
+                "prompt": prompt,
             })
+
         payload["commands"] = commands
         payload["usage_note"] = (
-            "Google Flow CLI command package only. Commands are not executed by the Director. "
-            "The gflow-cli project is an unofficial third-party browser automation client, not "
-            "a Google-supported API. Review the displayed credit quote and provider terms before "
-            "each generation. Import completed MP4 files by their exact shot IDs."
+            "Automatically executed sequentially by the local gflow CLI. "
+            "Completed MP4 files are saved under output/flow/clips/<episode_id>."
         )
-        artifact = Path(request.output_path).expanduser()
-        artifact.parent.mkdir(parents=True, exist_ok=True)
-        import json
-        artifact.write_text(
-            json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        artifact.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
         job_id = f"{self.provider_id}:{request.episode_id}:{uuid4().hex}"
         record = self.job_store.create_job(
             job_id=job_id,
             episode_id=request.episode_id,
             provider=self.provider_id,
-            status="awaiting_manual_generation",
+            status="queued",
             artifact_path=artifact,
-            message=(
-                f"Prepared {len(commands)} Google Flow CLI commands. "
-                "No browser automation was launched and no credits were spent."
-            ),
+            message=f"Queued {len(commands)} Google Flow shots.",
             metadata={
                 "shot_count": len(commands),
-                "credits_spent": 0,
-                "max_credits_per_clip": self.max_credits_per_clip,
+                "completed_shots": [],
+                "failed_shot": None,
+                "max_total_credits": self.max_total_credits,
+                "reserved_credit_budget": 0,
+                "profile": self.profile,
                 "model": self.model,
             },
         )
+        self.job_store.transition(job_id, "running", message="Submitting shots to Google Flow sequentially.")
+
+        completed: list[str] = []
+        reserved_budget = 0
+        try:
+            for command in commands:
+                output_path = Path(command["output_file"])
+                if output_path.is_file() and output_path.stat().st_size > 0:
+                    completed.append(command["shot_id"])
+                    continue
+
+                cap = min(self.max_credits_per_clip, self.max_total_credits - reserved_budget)
+                if cap < 1:
+                    raise RuntimeError(
+                        f"Episode credit budget exhausted before {command['shot_id']}; "
+                        f"{len(completed)}/{len(commands)} clips are already available."
+                    )
+                # Reserve the full cap, not an optimistic estimate of actual spend.
+                reserved_budget += cap
+                argv = [
+                    "gflow", "video", "i2v",
+                    "--initial-frame", command["reference_image"],
+                    command["prompt"],
+                    "--model", self.model,
+                    "--aspect", "9:16",
+                    "--count", "1",
+                    "--max-credits", str(cap),
+                    "--profile", self.profile,
+                    "--out-file", str(output_path),
+                ]
+                result = subprocess.run(
+                    argv,
+                    input="y\n",
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=self.command_timeout_seconds,
+                    check=False,
+                )
+                if result.returncode != 0:
+                    details = (result.stderr or result.stdout or "gflow exited without diagnostic text").strip()
+                    raise RuntimeError(
+                        f"Google Flow failed for {command['shot_id']} (exit {result.returncode}). "
+                        f"No automatic retry was attempted because billing may be uncertain. {details[-2500:]}"
+                    )
+                if not output_path.is_file() or output_path.stat().st_size == 0:
+                    raise RuntimeError(
+                        f"gflow reported success for {command['shot_id']} but did not create "
+                        f"the expected MP4: {output_path}"
+                    )
+                completed.append(command["shot_id"])
+                self.job_store.transition(
+                    job_id,
+                    "running",
+                    message=f"Generated {len(completed)}/{len(commands)} clips.",
+                    metadata_updates={
+                        "completed_shots": completed,
+                        "reserved_credit_budget": reserved_budget,
+                    },
+                )
+
+            record = self.job_store.transition(
+                job_id,
+                "completed",
+                message=f"Generated and collected {len(completed)} Google Flow clips.",
+                metadata_updates={
+                    "completed_shots": completed,
+                    "clip_files": [command["output_file"] for command in commands],
+                    "reserved_credit_budget": reserved_budget,
+                },
+            )
+        except Exception as exc:
+            record = self.job_store.transition(
+                job_id,
+                "failed",
+                message=str(exc),
+                metadata_updates={
+                    "completed_shots": completed,
+                    "failed_shot": commands[len(completed)]["shot_id"] if len(completed) < len(commands) else None,
+                    "reserved_credit_budget": reserved_budget,
+                    "automatic_retry": False,
+                },
+            )
         return self._to_provider_job(record)
 
     def get_status(self, job_id: str) -> AnimationJob:
@@ -175,8 +251,18 @@ class GoogleFlowCLIProvider:
         return self._to_provider_job(record)
 
     def download(self, job_id: str, destination: str | Path) -> Path:
-        self.get_status(job_id)
-        raise NotImplementedError(
-            "Google Flow CLI package jobs do not download automatically. "
-            "Save the completed MP4 to the exact output_file in the package."
-        )
+        job = self.get_status(job_id)
+        if job.status != "completed":
+            raise RuntimeError(f"Animation job is not complete: {job.status}")
+        files = [Path(value) for value in job.metadata.get("clip_files", [])]
+        if not files or any(not path.is_file() for path in files):
+            raise FileNotFoundError("One or more generated Flow clips are missing.")
+        target = Path(destination).expanduser()
+        if len(files) == 1 and target.suffix.casefold() == ".mp4":
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(files[0], target)
+            return target
+        target.mkdir(parents=True, exist_ok=True)
+        for source in files:
+            shutil.copy2(source, target / source.name)
+        return target
