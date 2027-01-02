@@ -92,7 +92,7 @@ Budget safeguards:
 - The provider itself checks `OPENAI_ALLOW_PAID_USAGE=true` before every network request, so direct Python use cannot bypass the paid-usage opt-in.
 - Requests for models without a configured, verified standard price are blocked.
 - The output limit defaults to 12,000 tokens per request.
-- This local guard is a safety layer, not an exact invoice or a substitute for setting a hard monthly spend limit in the OpenAI Platform. It is intended for the project's sequential CLI workflow; do not run multiple concurrent paid CLI processes against the same budget.
+- This local guard is an application-side safety layer, not an exact invoice or a substitute for setting a hard monthly spend limit in the OpenAI Platform. Atomic reservations protect concurrent local requests; ambiguous requests stay reserved until reconciled.
 
 The model's current standard short-context rates are maintained in `modules/director/usage_budget.py`. Verify current pricing before changing them: https://developers.openai.com/api/docs/pricing
 
