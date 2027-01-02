@@ -1,0 +1,63 @@
+from modules.production_manager.notification_outbox import (
+    NotificationOutbox,
+    notify_event,
+)
+
+
+def test_outbox_deduplicates_important_events(tmp_path):
+    outbox = NotificationOutbox(tmp_path / "production.db")
+    first = outbox.enqueue(
+        "review_ready", subject="Ready", body="Review the completed videos.",
+        dedupe_key="review-ready:ep001",
+    )
+    second = outbox.enqueue(
+        "review_ready", subject="Ready again", body="Duplicate event.",
+        dedupe_key="review-ready:ep001",
+    )
+    assert first == second
+    assert outbox.pending_count() == 1
+    assert outbox.list_notifications()[0]["event"] == "review_ready"
+
+
+def test_unknown_event_is_rejected(tmp_path):
+    outbox = NotificationOutbox(tmp_path / "production.db")
+    try:
+        outbox.enqueue("routine_progress", subject="Progress", body="Step complete", dedupe_key="progress:1")
+    except ValueError as exc:
+        assert "Unsupported notification event" in str(exc)
+    else:
+        raise AssertionError("Routine progress must not enter the notification outbox.")
+
+
+def test_missing_gmail_setup_keeps_event_pending(tmp_path, monkeypatch):
+    monkeypatch.delenv("KADHOVIYAM_NOTIFICATION_EMAIL", raising=False)
+    result = notify_event(
+        "production_attention", details="The finalizer was blocked.",
+        dedupe_key="production-attention:ep002", database=tmp_path / "production.db",
+    )
+    assert result["sent"] == 0
+    assert result["pending"] == 1
+    assert "KADHOVIYAM_NOTIFICATION_EMAIL" in result["setup_required"]
+
+
+def test_flush_sends_pending_alert_and_records_message_id(tmp_path, monkeypatch):
+    from modules.production_manager import gmail_notifications
+
+    monkeypatch.setenv("KADHOVIYAM_NOTIFICATION_EMAIL", "kadhoviyam@gmail.com")
+    outbox = NotificationOutbox(tmp_path / "production.db")
+    notification_id = outbox.enqueue(
+        "upload_success", subject="Upload succeeded", body="Uploaded privately.",
+        dedupe_key="upload-success:review-1",
+    )
+    monkeypatch.setattr(gmail_notifications, "build_gmail_service", lambda *args: object())
+    monkeypatch.setattr(
+        gmail_notifications, "send_email",
+        lambda service, **kwargs: {"message_id": "gmail-message-1", "thread_id": "thread-1"},
+    )
+    result = outbox.flush()
+    assert result["sent"] == 1
+    assert result["pending"] == 0
+    saved = outbox.list_notifications()[0]
+    assert saved["id"] == notification_id
+    assert saved["status"] == "sent"
+    assert saved["message_id"] == "gmail-message-1"
