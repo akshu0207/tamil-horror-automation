@@ -160,3 +160,48 @@ def test_aathirai_reference_resolution_falls_back_when_approved_master_is_missin
     resolved = resolve_character_reference_path(profile, tmp_path)
 
     assert resolved == "assets/characters/aathirai/reference-sheet.jpg"
+
+
+def test_tamil_numeric_and_spelled_ages_are_extracted_from_role_and_description():
+    from modules.director.character_profiles import CharacterProfile
+    from modules.director.models import CharacterBlueprint
+
+    tamil_age_word = "\\u0bb5\\u0baf\\u0ba4\\u0bc1"
+    mukilan = CharacterProfile.from_blueprint(CharacterBlueprint(
+        name="\\u0bae\\u0bc1\\u0b95\\u0bbf\\u0bb2\\u0ba9\\u0bcd",
+        role="\\u0bb5\\u0b9a\\u0ba8\\u0bcd\\u0ba4\\u0bbf\\u0baf\\u0bcd\\u0ba9 \\u0baa\\u0ba4\\u0bbf\\u0ba9\\u0bcd\\u0bae\\u0bc2\\u0ba9\\u0bcd\\u0bb1\\u0bc1 " + tamil_age_word,
+        visual_identity="\\u0b92\\u0bb2\\u0bcd\\u0bb2\\u0bbf\\u0baf\\u0bbe\\u0ba9 \\u0b89\\u0b9f\\u0bb2\\u0bcd; \\u0bae\\u0b99\\u0bcd\\u0b95\\u0bbf\\u0baf \\u0b9a\\u0bc6\\u0b99\\u0bcd\\u0b95\\u0bb2\\u0bcd \\u0ba8\\u0bbf\\u0bb1 \\u0b9f\\u0bbf-\\u0bb7\\u0bb0\\u0bcd\\u0b9f\\u0bcd.",
+        character_id="mukilan-age-test",
+    ))
+    vasanthi = CharacterProfile.from_blueprint(CharacterBlueprint(
+        name="\\u0bb5\\u0b9a\\u0ba8\\u0bcd\\u0ba4\\u0bbf",
+        role="\\u0bb5\\u0bbe\\u0b9f\\u0b95\\u0bc8 \\u0bb5\\u0bc0\\u0b9f\\u0bc1 \\u0b89\\u0ba4\\u0bb5\\u0bbf\\u0baf\\u0bbe\\u0bb3\\u0bb0\\u0bcd",
+        visual_identity="39 " + tamil_age_word + "; \\u0b95\\u0bc1\\u0b9f\\u0bcd\\u0b9f\\u0bc8\\u0baf\\u0bbe\\u0ba9 \\u0b89\\u0b9f\\u0bb2\\u0bcd.",
+        character_id="vasanthi-age-test",
+    ))
+
+    assert mukilan.age == 13
+    assert "adolescent" in mukilan.visual_identity["age_presentation"]
+    assert vasanthi.age == 39
+
+
+def test_shot_prompt_keeps_full_tamil_visual_identity_and_never_ages_up_a_minor():
+    from modules.director.character_profiles import CharacterProfile
+    from modules.director.models import CharacterBlueprint
+    from modules.director.character_consistency import CharacterConsistencyEngine
+
+    description = "\\u0b92\\u0bb2\\u0bcd\\u0bb2\\u0bbf\\u0baf\\u0bbe\\u0ba9 \\u0b89\\u0b9f\\u0bb2\\u0bcd; \\u0bae\\u0b99\\u0bcd\\u0b95\\u0bbf\\u0baf \\u0b9a\\u0bc6\\u0b99\\u0bcd\\u0b95\\u0bb2\\u0bcd \\u0ba8\\u0bbf\\u0bb1 \\u0b9f\\u0bbf-\\u0bb7\\u0bb0\\u0bcd\\u0b9f\\u0bcd."
+    profile = CharacterProfile.from_blueprint(CharacterBlueprint(
+        name="\\u0bae\\u0bc1\\u0b95\\u0bbf\\u0bb2\\u0ba9\\u0bcd",
+        role="\\u0baa\\u0ba4\\u0bbf\\u0ba9\\u0bcd\\u0bae\\u0bc2\\u0ba9\\u0bcd\\u0bb1\\u0bc1 \\u0bb5\\u0baf\\u0ba4\\u0bc1",
+        visual_identity=description,
+        character_id="mukilan-prompt-test",
+    ))
+    prompt = CharacterConsistencyEngine().build_shot_prompt(
+        profile, "He looks toward the doorway.", episode_id="minor-age-test"
+    )
+
+    assert profile.age == 13
+    assert description in prompt
+    assert "13-year-old adolescent; never age up" in prompt
+    assert "young adult" not in prompt
