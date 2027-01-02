@@ -57,7 +57,7 @@ def _write_rights_template(destination: Path, source_assets: list[dict[str, str]
     return destination
 
 
-def complete_episode(production_artifact: str | Path, flow_package: str | Path, *, flow_inbox: str | Path = "input/flow", rights_file: str | Path, week_start: date | None = None, series_name: str = "Tamil Horror Series", database: str | Path = "data/production.db", output_directory: str | Path = "output") -> dict[str, Any]:
+def complete_episode(production_artifact: str | Path, flow_package: str | Path, *, flow_inbox: str | Path = "input/flow", rights_file: str | Path, week_start: date | None = None, series_name: str = "Kadhoviyam Originals", database: str | Path = "data/production.db", output_directory: str | Path = "output") -> dict[str, Any]:
     """Import Google Flow clips, generate Tamil audio, render six videos and request final review."""
     artifact_path = Path(production_artifact).expanduser()
     artifact = json.loads(artifact_path.read_text(encoding="utf-8-sig"))
@@ -167,7 +167,7 @@ def main() -> int:
     parser.add_argument("--inbox", default="input/flow", help="Folder containing downloaded Google Flow clips")
     parser.add_argument("--rights-file", required=True, help="Reusable source rights policies JSON")
     parser.add_argument("--week-start", help="Optional Monday date YYYY-MM-DD; defaults to next Monday")
-    parser.add_argument("--series-name", default="Tamil Horror Series")
+    parser.add_argument("--series-name", default="Kadhoviyam Originals")
     parser.add_argument("--database", default="data/production.db")
     parser.add_argument("--output", default="output")
     args = parser.parse_args()
