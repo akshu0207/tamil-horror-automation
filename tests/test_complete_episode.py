@@ -121,7 +121,7 @@ def test_finalizer_waits_for_truthful_rights_metadata_then_requests_final_review
             path.write_bytes(b"finished-short")
             rendered_paths[f"short-{n}"] = path
             shorts.append({
-                "content_key": f"short-{n}", "video_path": str(path),
+                "content_key": f"{episode_id}-short-{n:02d}", "video_path": str(path),
                 "qc": {"passed": True, "width": 1080, "height": 1920},
             })
         compilation_path = tmp_path / "weekend-full.mp4"
@@ -131,7 +131,7 @@ def test_finalizer_waits_for_truthful_rights_metadata_then_requests_final_review
             "all_technical_qc_passed": True,
             "shorts": shorts,
             "compilation": {
-                "content_key": "weekend-full", "video_path": str(compilation_path),
+                "content_key": f"{episode_id}-weekend-compilation", "video_path": str(compilation_path),
                 "qc": {"passed": True, "width": 1920, "height": 1080},
             },
             "report_path": "render-report.json",
@@ -151,7 +151,7 @@ def test_finalizer_waits_for_truthful_rights_metadata_then_requests_final_review
     reviews = CreatorStudioStore(tmp_path / "production.db").list_reviews()
     assert len(reviews) == 6
     assert all(item["status"] == "pending" and item["video_available"] for item in reviews)
-    assert {item["content_key"] for item in reviews} == {f"short-{n}" for n in range(1, 6)} | {"weekend-full"}
+    assert {item["content_key"] for item in reviews} == {f"{episode_id}-short-{n:02d}" for n in range(1, 6)} | {f"{episode_id}-weekend-compilation"}
     store = ProductionStore(tmp_path / "production.db")
     assert store.approval_status("youtube_upload", "episode-finalize-001-short-01") == "pending"
     assert store.approval_status("youtube_upload", "episode-finalize-001-weekend-compilation") == "pending"
