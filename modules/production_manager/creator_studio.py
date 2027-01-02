@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from modules.production_manager.policy_gate import validate_upload_policy
+
 
 class CreatorStudioStore:
     def __init__(self, database: str | Path = "data/production.db") -> None:
@@ -34,9 +36,23 @@ class CreatorStudioStore:
                     decision_at TEXT,
                     decision_note TEXT NOT NULL DEFAULT '',
                     youtube_video_id TEXT,
-                    published_at TEXT
+                    published_at TEXT,
+                    publish_status TEXT NOT NULL DEFAULT 'not_queued',
+                    publish_error TEXT NOT NULL DEFAULT '',
+                    upload_started_at TEXT,
+                    uploaded_at TEXT
                 )
             """)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(release_reviews)")}
+            migrations = {
+                "publish_status": "TEXT NOT NULL DEFAULT 'not_queued'",
+                "publish_error": "TEXT NOT NULL DEFAULT ''",
+                "upload_started_at": "TEXT",
+                "uploaded_at": "TEXT",
+            }
+            for name, definition in migrations.items():
+                if name not in columns:
+                    db.execute(f"ALTER TABLE release_reviews ADD COLUMN {name} {definition}")
             db.execute("CREATE INDEX IF NOT EXISTS idx_release_reviews_status ON release_reviews(status, submitted_at)")
             db.execute("""
                 CREATE TABLE IF NOT EXISTS review_rework_requests (
@@ -122,18 +138,69 @@ class CreatorStudioStore:
             result.append(item)
         return result
 
-    def decide(self, review_id: int, *, approved: bool, note: str = "") -> None:
+    def decide(self, review_id: int, *, approved: bool, note: str = "", policy_review: dict[str, Any] | None = None) -> None:
         if not isinstance(approved, bool):
             raise ValueError("approved must be true or false.")
+        if approved:
+            if not isinstance(policy_review, dict):
+                raise ValueError("Approval requires the completed YouTube policy checklist.")
+            checks_for_validation = policy_review.get("checks")
+            made_for_kids = checks_for_validation.get("made_for_kids") if isinstance(checks_for_validation, dict) else None
+            validate_upload_policy({
+                "title": "reviewed", "description": "reviewed",
+                "made_for_kids": made_for_kids, "policy_review": policy_review,
+            })
         with self._connect() as db:
-            row = db.execute("SELECT status FROM release_reviews WHERE id=?", (review_id,)).fetchone()
+            row = db.execute("SELECT status, rights_status, ai_checks_json FROM release_reviews WHERE id=?", (review_id,)).fetchone()
             if row is None:
                 raise ValueError("Review item not found.")
             if row["status"] != "pending":
                 raise ValueError("Only pending review items can receive a decision.")
+            if approved and row["rights_status"] not in {"original", "licensed", "public_domain", "permission_granted"}:
+                raise ValueError("Approval blocked: source rights must be reviewed and classified before upload.")
+            checks = json.loads(row["ai_checks_json"] or "{}")
+            if approved:
+                checks["policy_review"] = policy_review
             db.execute(
-                "UPDATE release_reviews SET status=?, decision_at=?, decision_note=? WHERE id=?",
-                ("approved" if approved else "rejected", self._now(), note.strip(), review_id),
+                "UPDATE release_reviews SET status=?, decision_at=?, decision_note=?, ai_checks_json=?, publish_status=? WHERE id=?",
+                ("approved" if approved else "rejected", self._now(), note.strip(),
+                 json.dumps(checks, ensure_ascii=False), "queued" if approved else "not_queued", review_id),
+            )
+
+
+    def get_review(self, review_id: int) -> dict[str, Any]:
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM release_reviews WHERE id=?", (review_id,)).fetchone()
+        if row is None:
+            raise ValueError("Review item not found.")
+        item = dict(row)
+        item["ai_checks"] = json.loads(item.pop("ai_checks_json"))
+        item["video_available"] = Path(item["video_path"]).is_file()
+        return item
+
+    def set_publish_status(
+        self, review_id: int, *, status: str, error: str = "",
+        youtube_video_id: str | None = None, youtube_watch_url: str | None = None,
+    ) -> None:
+        allowed = {"queued", "uploading", "awaiting_setup", "uploaded", "failed"}
+        if status not in allowed:
+            raise ValueError(f"Unsupported publishing status: {status}")
+        now = self._now()
+        with self._connect() as db:
+            row = db.execute("SELECT status FROM release_reviews WHERE id=?", (review_id,)).fetchone()
+            if row is None:
+                raise ValueError("Review item not found.")
+            if status in {"queued", "uploading", "uploaded"} and row["status"] != "approved":
+                raise ValueError("Only approved reviews can enter the upload workflow.")
+            db.execute(
+                """UPDATE release_reviews SET publish_status=?, publish_error=?,
+                   upload_started_at=CASE WHEN ?='uploading' THEN ? ELSE upload_started_at END,
+                   uploaded_at=CASE WHEN ?='uploaded' THEN ? ELSE uploaded_at END,
+                   youtube_video_id=COALESCE(?, youtube_video_id),
+                   youtube_watch_url=COALESCE(?, youtube_watch_url)
+                   WHERE id=?""",
+                (status, error.strip(), status, now, status, now,
+                 youtube_video_id, youtube_watch_url, review_id),
             )
 
     def request_rework(self, review_id: int, *, feedback: str) -> int:
