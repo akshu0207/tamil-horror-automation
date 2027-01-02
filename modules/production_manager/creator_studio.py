@@ -36,6 +36,7 @@ class CreatorStudioStore:
                     decision_at TEXT,
                     decision_note TEXT NOT NULL DEFAULT '',
                     youtube_video_id TEXT,
+                    youtube_watch_url TEXT,
                     published_at TEXT,
                     publish_status TEXT NOT NULL DEFAULT 'not_queued',
                     publish_error TEXT NOT NULL DEFAULT '',
@@ -49,6 +50,7 @@ class CreatorStudioStore:
                 "publish_error": "TEXT NOT NULL DEFAULT ''",
                 "upload_started_at": "TEXT",
                 "uploaded_at": "TEXT",
+                "youtube_watch_url": "TEXT",
             }
             for name, definition in migrations.items():
                 if name not in columns:
@@ -197,7 +199,7 @@ class CreatorStudioStore:
             row = db.execute("SELECT status FROM release_reviews WHERE id=?", (review_id,)).fetchone()
             if row is None:
                 raise ValueError("Review item not found.")
-            if status in {"queued", "uploading", "uploaded"} and row["status"] != "approved":
+            if status != "failed" and row["status"] != "approved":
                 raise ValueError("Only approved reviews can enter the upload workflow.")
             db.execute(
                 """UPDATE release_reviews SET publish_status=?, publish_error=?,
