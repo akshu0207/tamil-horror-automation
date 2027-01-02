@@ -56,7 +56,7 @@ def _write_rights_template(destination: Path, source_assets: list[dict[str, str]
     return destination
 
 
-def complete_episode(production_artifact: str | Path, kling_package: str | Path, *, kling_inbox: str | Path = "input/flow", rights_file: str | Path, week_start: date | None = None, series_name: str = "Tamil Horror Series", database: str | Path = "data/production.db", output_directory: str | Path = "output") -> dict[str, Any]:
+def complete_episode(production_artifact: str | Path, flow_package: str | Path, *, flow_inbox: str | Path = "input/flow", rights_file: str | Path, week_start: date | None = None, series_name: str = "Tamil Horror Series", database: str | Path = "data/production.db", output_directory: str | Path = "output") -> dict[str, Any]:
     """Import Google Flow clips, generate Tamil audio, render six videos and request final review."""
     artifact_path = Path(production_artifact).expanduser()
     artifact = json.loads(artifact_path.read_text(encoding="utf-8-sig"))
@@ -70,7 +70,7 @@ def complete_episode(production_artifact: str | Path, kling_package: str | Path,
 
     root = Path(output_directory).expanduser()
     clip_manifest_path = root / "production" / f"{screenplay.episode_id}-clip-manifest.json"
-    clip_result = import_video_clips(kling_package, kling_inbox, root / "assets" / "clips" / screenplay.episode_id, clip_manifest_path, provider="google_flow")
+    clip_result = import_video_clips(flow_package, flow_inbox, root / "assets" / "clips" / screenplay.episode_id, clip_manifest_path, provider="google_flow")
     if clip_result["episode_id"] != screenplay.episode_id:
         raise ValueError("animation package episode_id does not match the Director production artifact.")
     if not clip_result["ready_for_assembly"]:
@@ -157,7 +157,7 @@ def main() -> int:
             parser.error("--week-start must be a Monday.")
     else:
         start = None
-    result = complete_episode(args.artifact, args.package, kling_inbox=args.inbox, rights_file=args.rights_file, week_start=start, series_name=args.series_name, database=args.database, output_directory=args.output)
+    result = complete_episode(args.artifact, args.package, flow_inbox=args.inbox, rights_file=args.rights_file, week_start=start, series_name=args.series_name, database=args.database, output_directory=args.output)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if result["status"] == "awaiting_final_video_review" else 2
 
