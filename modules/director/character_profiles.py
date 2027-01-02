@@ -113,20 +113,29 @@ class CharacterProfile:
                 match = re.search(pattern, description, re.I)
                 if match:
                     visual[field] = match.group(1)
-        age_text = " ".join(str(value) for value in visual.values() if isinstance(value, str))
-        source_text = " ".join((str(character.role), str(character.visual_identity), age_text))
+        description_text = str(visual.get("description", character.visual_identity))
+        explicit_text = " ".join((str(character.role), description_text))
         import re
-        match = re.search(r"\\b(\\d{1,2})[- ]year[- ]old\\b", source_text, re.IGNORECASE)
-        if match:
-            age = int(match.group(1))
+        tamil_age_word = "\\u0bb5\\u0baf\\u0ba4\\u0bc1"
+        tamil_age = re.search(r"(\\d{1,2})\\s*" + re.escape(tamil_age_word), explicit_text)
+        tamil_thirteen = "\\u0baa\\u0ba4\\u0bbf\\u0ba9\\u0bcd\\u0bae\\u0bc2\\u0ba9\\u0bcd\\u0bb1\\u0bc1"
+        english_age = re.search(r"\\b(\\d{1,2})[- ]year[- ]old\\b", explicit_text, re.IGNORECASE)
+        if tamil_age:
+            age = int(tamil_age.group(1))
+        elif tamil_thirteen in explicit_text:
+            age = 13
+        elif english_age:
+            age = int(english_age.group(1))
+        elif isinstance(visual.get("age"), int) and visual["age"] > 0:
+            age = visual["age"]
         else:
-            tamil_age_word = "\\u0bb5\\u0baf\\u0ba4\\u0bc1"
-            tamil_age = re.search(r"(\\d{1,2})\\s*" + re.escape(tamil_age_word), source_text)
-            if tamil_age:
-                age = int(tamil_age.group(1))
-            else:
-                tamil_thirteen = "\\u0baa\\u0ba4\\u0bbf\\u0ba9\\u0bcd\\u0bae\\u0bc2\\u0ba9\\u0bcd\\u0bb1\\u0bc1"
-                age = 13 if tamil_thirteen in source_text else 25
+            # Do not trust a stale age_presentation copied from an older profile.
+            other_text = " ".join(
+                str(value) for key, value in visual.items()
+                if key != "age_presentation" and isinstance(value, str)
+            )
+            other_age = re.search(r"\\b(\\d{1,2})[- ]year[- ]old\\b", other_text, re.IGNORECASE)
+            age = int(other_age.group(1)) if other_age else 25
         style = visual.get("style", "Cinematic 3D anime horror with natural human proportions.")
         description = character.visual_identity
         if age < 13:
