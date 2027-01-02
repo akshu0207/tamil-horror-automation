@@ -67,11 +67,18 @@ class CharacterConsistencyEngine:
             visual.get("skin", ""),
             visual.get("hair", ""),
             visual.get("body_language", ""),
-            f"{profile.age}-year-old young adult; never childlike",
+            visual.get("description", ""),
+            (
+                f"{profile.age}-year-old child; never depict as an adult"
+                if profile.age < 13 else
+                f"{profile.age}-year-old adolescent; never age up"
+                if profile.age < 18 else
+                f"{profile.age}-year-old adult; never age-shift"
+            ),
         )
         anchors = tuple(item.strip() for item in anchors if item and item.strip())
         accessories = tuple(visual.get("accessories", []))
-        outfit = visual.get("wardrobe", "")
+        outfit = visual.get("wardrobe") or visual.get("description", "")
         benchmark = profile.visual_reference.get("video_benchmark", {})
         benchmark_path = str(benchmark.get("asset_path", "")).strip() if isinstance(benchmark, dict) else ""
         generation_prompt = profile.visual_reference.get("generation_prompt", "").strip()
@@ -146,7 +153,7 @@ class CharacterConsistencyEngine:
             f"CHARACTER ID LOCK: {spec.character_id}. "
             f"Render {spec.canonical_name} ({spec.nickname}), age {spec.age}, "
             f"in {style}. IMMUTABLE VISUAL IDENTITY: {anchors} "
-            f"CANONICAL OUTFIT: {outfit}. ACCESSORIES: {accessories}. "
+            f"CANONICAL OUTFIT / FULL VISUAL DESCRIPTION: {outfit}. ACCESSORIES: {accessories}. "
             "Keep the same face, facial anatomy, skin tone, eye shape, hair silhouette, "
             "body proportions and accessories across every shot. Do not redesign, age-shift, "
             "beautify, stylise differently, or substitute another character. "
