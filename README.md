@@ -5,7 +5,7 @@ An AI-assisted storytelling production toolkit, beginning with a Tamil horror pi
 ## Current production boundary
 
 - Creative planning, screenplay, direction, production blueprint, character bibles, and Google Flow shot-package export are local.
-- The default animation adapter prepares **guarded Google Flow CLI commands** using the unofficial third-party `gflow-cli` browser client. It never launches generation, spends credits, polls, or downloads.
+- The Google Flow adapter executes shot prompts sequentially through the locally authenticated `gflow-cli` browser client, waits for each command to finish, and verifies the MP4 output. It is an unofficial third-party client, not a Google API. Per-shot quote caps are reserved against a conservative episode budget.
 - Still-image generation currently exports reference-aware prompts and placeholder SVGs. It does not claim those SVGs are final cinematic artwork.
 - Tamil narration uses the configured Edge TTS provider.
 - Final MP4 rendering requires the actual downloaded shot clips and a valid source-rights policy.
@@ -45,13 +45,12 @@ Google Flow command export uses the optional third-party `gflow-cli` package. It
 
 ```powershell
 python -m pip install gflow-cli
-$env:TAMIL_HORROR_FLOW_PROFILE = "flow-test"
-gflow auth login --profile flow-test --browser internal
-gflow auth status --profile flow-test
-gflow credits user --profile flow-test
+$env:TAMIL_HORROR_FLOW_PROFILE = "default"
+gflow auth status --profile default
+gflow credits user --profile default
 ```
 
-The credit check is read-only. The Director only exports commands; each generation must be started separately and has a `--max-credits` pre-submit cap.
+The status and credit checks are read-only. The production runner uses the `default` profile, submits shots sequentially, and applies a hard `--max-credits` pre-submit cap to every clip. It does not retry ambiguous billed failures.
 
 The deterministic offline provider is available for development and tests:
 
@@ -134,18 +133,22 @@ The Flow package contains one `gflow video i2v` argument list per shot, uses the
 
 The existing Aathirai reference image is reused when present.
 
-## Generate the motion clips
+## Generate the motion clips automatically
 
-The exported Google Flow package contains a `commands` array with one guarded `gflow video i2v` command per shot. The `gflow-cli` client is unofficial third-party browser automation, not a Google-supported API. Authenticate with your own Google account, inspect each quoted credit cost, and run only commands you approve. Each command includes a `--max-credits` cap; the Director itself never executes generation.
+Resume from the saved production artifact. The runner builds the character-locked prompts, submits each shot to Google Flow, waits for completion, and stores the MP4s under `output/flow/clips/<episode_id>`.
 
-Save completed MP4 files in `input/flow` using the exact `shot_id` filename from the package. Do not rename shots approximately; the importer matches stable IDs.
+```powershell
+python -m modules.production_manager.resume_animation "output/production/<artifact>.json" --flow-profile default --max-credits-per-clip 3 --max-total-credits 30
+```
+
+The default episode cap is 30 credits, with a maximum of 3 credits quoted per clip. The cap is deliberately conservative; unused reserved capacity is not automatically spent on retries. Existing clips are reused when resuming. A failed or uncertain generation is not resubmitted automatically because Flow may already have charged it.
 
 ## Finish the pilot
 
 Run the finalizer with the exact artifact and package paths printed by the prepare command:
 
 ```powershell
-python -m modules.production_manager.complete_episode --artifact "output/production/<artifact>.json" --package "output/flow/<package>.json" --inbox input/flow --rights-file config/source-rights.json
+python -m modules.production_manager.complete_episode --artifact "output/production/<artifact>.json" --package "output/flow/<package>.json" --inbox "output/flow/clips/<episode_id>" --rights-file config/source-rights.json
 ```
 
 On the first run, it creates a source-rights template and stops before rendering. Review the current terms for each source provider once and complete the template with evidence-supported details. This is a one-time source-policy setup, not a per-episode creative approval. Never claim commercial rights without checking the applicable terms.
