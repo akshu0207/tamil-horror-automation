@@ -102,6 +102,7 @@ class OfflineConceptProvider:
         *,
         avoid_titles: set[str],
         existing_character_names: set[str],
+        audience_context: str = "",
     ) -> EpisodePitch:
         if genre not in self._IDEAS:
             raise ValueError(f"No offline ideas configured for genre: {genre}")
