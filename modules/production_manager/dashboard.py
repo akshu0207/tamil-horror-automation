@@ -135,7 +135,25 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._send(200, build_dashboard_payload(self.store))
         elif path == "/api/flow-credit-status":
             profile = os.getenv("TAMIL_HORROR_FLOW_PROFILE", "flow-test")
-            self._send(200, read_live_credit_status(profile).to_dict())
+            credit_status = read_live_credit_status(profile)
+            if credit_status.status == "available" and credit_status.available_credits is not None:
+                try:
+                    threshold = max(0, int(os.getenv("KADHOVIYAM_FLOW_LOW_CREDITS_THRESHOLD", "12")))
+                except ValueError:
+                    threshold = 12
+                if credit_status.available_credits <= threshold:
+                    from modules.production_manager.notification_outbox import notify_event
+                    notify_event(
+                        "flow_credit_warning",
+                        details=f"Google Flow profile: {profile}\\nAvailable credits: {credit_status.available_credits}\\nAlert threshold: {threshold}\\nThis is a read-only balance check; no credits were spent.",
+                        dedupe_key=f"flow-low-credits:{profile}:{credit_status.available_credits}",
+                        database=self.store.database,
+                    )
+            self._send(200, credit_status.to_dict())
+        elif path == "/api/notifications":
+            from modules.production_manager.notification_outbox import NotificationOutbox
+            outbox = NotificationOutbox(self.store.database)
+            self._send(200, {"pending": outbox.pending_count(), "notifications": outbox.list_notifications()})
         elif path.startswith("/api/reviews/") and (path.endswith("/video") or path.endswith("/thumbnail")):
             try:
                 parts = path.strip("/").split("/")
@@ -179,7 +197,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
-        if path not in {"/api/releases", "/api/budget", "/api/assets", "/api/approvals", "/api/approval-decision", "/api/publishing-pack", "/api/reviews", "/api/review-decision", "/api/rework-requests", "/api/retry-upload"}:
+        if path not in {"/api/releases", "/api/budget", "/api/assets", "/api/approvals", "/api/approval-decision", "/api/publishing-pack", "/api/reviews", "/api/review-decision", "/api/rework-requests", "/api/retry-upload", "/api/retry-notifications"}:
             self._send(404, {"error": "Not found"})
             return
         try:
@@ -263,6 +281,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         print(f"[Kadhoviyam upload] Retry for review {review_id} failed: {publish_error}")
                 threading.Thread(target=retry_upload_in_background, daemon=True).start()
                 self._send(202, {"review_id": review_id, "publish_status": "queued"})
+            elif path == "/api/retry-notifications":
+                from modules.production_manager.notification_outbox import NotificationOutbox
+                result = NotificationOutbox(self.store.database).flush()
+                self._send(200, result)
             elif path == "/api/rework-requests":
                 self._send(200, {
                     "rework_requests": CreatorStudioStore(self.store.database).list_rework_requests()
