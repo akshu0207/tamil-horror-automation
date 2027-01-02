@@ -93,16 +93,24 @@ class NotificationOutbox:
             ).fetchall()
         if not rows:
             return {"sent": 0, "pending": 0, "setup_required": None}
-        try:
-            from modules.production_manager.gmail_notifications import build_gmail_service, send_email
-            service = build_gmail_service(client_secrets, token_file)
-        except Exception as exc:
-            self._record_error([int(row["id"]) for row in rows], str(exc))
-            return {"sent": 0, "pending": self.pending_count(), "setup_required": str(exc)}
+        from modules.production_manager.gmail_notifications import send_email_smtp
+        use_smtp = bool(os.getenv("KADHOVIYAM_GMAIL_APP_PASSWORD", "").strip())
+        service = None
+        if not use_smtp:
+            try:
+                from modules.production_manager.gmail_notifications import build_gmail_service
+                service = build_gmail_service(client_secrets, token_file)
+            except Exception as exc:
+                self._record_error([int(row["id"]) for row in rows], str(exc))
+                return {"sent": 0, "pending": self.pending_count(), "setup_required": str(exc)}
         sent = 0
         for row in rows:
             try:
-                result = send_email(service, recipient=recipient, subject=row["subject"], body=row["body"])
+                if use_smtp:
+                    result = send_email_smtp(recipient=recipient, subject=row["subject"], body=row["body"])
+                else:
+                    from modules.production_manager.gmail_notifications import send_email
+                    result = send_email(service, recipient=recipient, subject=row["subject"], body=row["body"])
                 with self._connect() as db:
                     db.execute(
                         "UPDATE notification_outbox SET status='sent',attempts=attempts+1,last_error='',message_id=?,updated_at=? WHERE id=? AND status='pending'",
