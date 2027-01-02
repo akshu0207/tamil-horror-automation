@@ -130,6 +130,10 @@ def test_aathirai_visual_brief_uses_committed_canonical_reference(tmp_path):
     assert character["reference_images"][0].endswith(("approved-master-reference.png", "reference-sheet.jpg"))
     assert character["human_review_required"] is False
     assert "22-year-old Tamil young woman" in character["prompt"]
+    assert "Do not reproduce any wording, captions, titles, logos, watermarks" in character["prompt"]
+    assert character["reference_generation_job"]["reference_frames"] == []
+    assert character["reference_generation_job"]["benchmark_reference_policy"] == "style_only_not_sent_to_image_provider"
+    assert brief["character_visual_benchmarks"]["aathirai"]["status"] == "style_only_not_attached"
 
 
 
