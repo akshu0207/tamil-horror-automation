@@ -6,6 +6,7 @@ The server binds to loopback only and exposes no publish/generation endpoints.
 from __future__ import annotations
 
 import json
+import mimetypes
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,6 +19,7 @@ from modules.production_manager.youtube_sync import YouTubeSyncStore
 from modules.production_manager.media_library import MediaLibrary
 from modules.production_manager.publishing_pack import build_publishing_pack
 from modules.production_manager.release_advisor import build_release_calendar_advice
+from modules.production_manager.creator_studio import CreatorStudioStore
 
 
 DASHBOARD_HTML = r"""<!doctype html>
@@ -146,6 +148,7 @@ refresh().catch(e=>{el('metrics').textContent=e.message});
 def build_dashboard_payload(store: ProductionStore) -> dict[str, Any]:
     payload = store.dashboard_snapshot()
     payload['youtube'] = YouTubeSyncStore(store.database).dashboard_summary()
+    payload['reviews'] = CreatorStudioStore(store.database).list_reviews()
     return payload
 
 
@@ -175,6 +178,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._send(200, {"status": "ok", "mode": "local-read-plan-only"})
         elif path == "/api/dashboard":
             self._send(200, build_dashboard_payload(self.store))
+        elif path.startswith("/api/reviews/") and (path.endswith("/video") or path.endswith("/thumbnail")):
+            try:
+                parts = path.strip("/").split("/")
+                if len(parts) != 4: raise ValueError("Invalid review media path.")
+                thumbnail = parts[3] == "thumbnail"
+                media = CreatorStudioStore(self.store.database).media_path(int(parts[2]), thumbnail=thumbnail)
+                body = media.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", mimetypes.guess_type(media.name)[0] or "application/octet-stream")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+            except (ValueError, FileNotFoundError, OSError):
+                self._send(404, {"error": "Review media not found."})
         elif path == "/api/release-advice":
             try:
                 query = parse_qs(parsed.query)
@@ -202,7 +221,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
-        if path not in {"/api/releases", "/api/budget", "/api/assets", "/api/approvals", "/api/approval-decision", "/api/publishing-pack"}:
+        if path not in {"/api/releases", "/api/budget", "/api/assets", "/api/approvals", "/api/approval-decision", "/api/publishing-pack", "/api/reviews", "/api/review-decision"}:
             self._send(404, {"error": "Not found"})
             return
         try:
@@ -212,7 +231,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError("JSON body must be an object.")
-            if path == "/api/publishing-pack":
+            if path == "/api/reviews":
+                review_id = CreatorStudioStore(self.store.database).submit(
+                    content_key=str(data.get("content_key", "")), title=str(data.get("title", "")),
+                    video_path=str(data.get("video_path", "")), thumbnail_path=str(data.get("thumbnail_path", "")),
+                    description=str(data.get("description", "")), rights_status=str(data.get("rights_status", "unverified")),
+                    ai_checks=data.get("ai_checks", {}),
+                )
+                self._send(201, {"review_id": review_id, "status": "pending"})
+            elif path == "/api/review-decision":
+                if not isinstance(data.get("approved"), bool): raise ValueError("approved must be true or false.")
+                CreatorStudioStore(self.store.database).decide(int(data.get("review_id", 0)), approved=data["approved"], note=str(data.get("note", "")))
+                self._send(200, {"status": "approved" if data["approved"] else "rejected"})
+            elif path == "/api/publishing-pack":
                 pack = build_publishing_pack(
                     title=str(data.get("title", "")), synopsis=str(data.get("synopsis", "")),
                     series_name=str(data.get("series_name", "")),
