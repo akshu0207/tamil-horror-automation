@@ -15,7 +15,6 @@ from modules.director.models import EpisodePitch
 from modules.director.production_blueprint import ProductionBlueprint
 from modules.director.scene_direction import DirectionPlan
 from modules.director.screenplay import Screenplay
-from modules.director.visual_benchmark import extract_benchmark_frames
 from modules.director.visual_quality_control import inspect_directory
 from modules.visual_engine.svg_provider import ProceduralSVGProvider
 
@@ -186,26 +185,29 @@ class VisualAssetEngine:
                     if requirement.character_id == "aathirai" and isinstance(benchmark, dict):
                         benchmark_path = str(benchmark.get("asset_path", "")).strip()
                         if benchmark_path:
-                            project_root = Path(__file__).resolve().parents[2]
-                            benchmark_file = Path(benchmark_path)
-                            if not benchmark_file.is_absolute():
-                                benchmark_file = project_root / benchmark_file
-                            benchmark_report = extract_benchmark_frames(
-                                benchmark_file,
-                                root / "character-references" / "aathirai" / "benchmark-frames",
-                            )
-                            benchmark_reports["aathirai"] = benchmark_report.to_dict()
-                            benchmark_frame_paths = list(benchmark_report.frame_paths)
+                            # Do not extract or attach benchmark frames: the clip contains
+                            # unwanted wording/overlays, and image models can copy them.
+                            # The benchmark remains descriptive style context only.
+                            benchmark_report = {
+                                "status": "style_only_not_attached",
+                                "video_path": benchmark_path,
+                                "frame_paths": [],
+                                "detail": (
+                                    "Benchmark video is not supplied to image generation. "
+                                    "Use visual mood only; ignore all wording and overlays."
+                                ),
+                            }
+                            benchmark_reports["aathirai"] = benchmark_report
                             reference_prompt += (
-                                " Match the creator-selected first Google Flow video benchmark "
-                                "for cinematic 3D anime rendering, face presentation, natural "
-                                "acting, lighting and atmosphere. Hair canon overrides any "
-                                "ambiguous reference: exactly one single long black braid, "
-                                "one continuous plait; never twin braids or multiple plaits."
+                                " Use the creator-selected benchmark for visual mood, "
+                                "lighting, framing and natural performance only. Do not "
+                                "reproduce any wording, captions, titles, logos, watermarks "
+                                "or graphic overlays from it. The approved master image and "
+                                "written character bible are the only identity references. "
+                                "Generate clean footage/artwork with no on-screen text."
                             )
-                    combined_reference_images = (
-                        ([reference_path] if reference_exists else []) + benchmark_frame_paths
-                    )
+                    # Only the approved master image may be sent as a character reference.
+                    combined_reference_images = [reference_path] if reference_exists else []
                     reference_job = {
                         "character_id": requirement.character_id,
                         "canonical_name": consistency_spec.canonical_name,
@@ -217,7 +219,8 @@ class VisualAssetEngine:
                         "aspect_ratio": "9:16",
                         "identity_anchors": list(consistency_spec.immutable_anchors),
                         "visual_benchmark": benchmark_report.to_dict() if benchmark_report else None,
-                        "reference_frames": benchmark_frame_paths,
+                        "reference_frames": [],
+                        "benchmark_reference_policy": "style_only_not_sent_to_image_provider",
                         "reuse_policy": "Generate once per character identity; reuse the same master reference for all shots and episodes.",
                         "human_review_required": False,
                     }
@@ -282,7 +285,7 @@ class VisualAssetEngine:
                 "limitations": [
                     "SVG files in this directory are placeholders, not final cinematic artwork.",
                     "Character reference jobs are queued as provider-neutral instructions; an image-generation provider must be connected to create the PNG files.",
-                    "Video benchmark frames are extracted locally with FFmpeg when the MP4 and executable are available; otherwise the report records the missing prerequisite without failing planning.",
+                    "The Aathirai benchmark video is style-only metadata and is never extracted or attached to image-generation requests, preventing embedded wording or overlays from leaking into new artwork.",
                     "New character reference sheets are marked for automatic generation and do not create an intermediate human approval gate.",
                 ],
             }, ensure_ascii=False, indent=2) + "\n",
