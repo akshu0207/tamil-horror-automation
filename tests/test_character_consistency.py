@@ -100,3 +100,20 @@ def test_aathirai_shot_prompt_uses_first_flow_benchmark_and_single_braid_canon()
     assert "captions, subtitles, title cards, logos" in prompt
     assert "exactly one single long black braid" in prompt
     assert "never twin braids" in prompt
+
+@pytest.mark.parametrize("bad_style", [
+    "Cinematic 3D anime with natural human prroportions.",
+    "Cinematic 3D anime with natural human prroportionss.",
+])
+def test_shot_prompt_normalizes_misspelled_proportions(bad_style):
+    from dataclasses import replace
+
+    profile = load_character_profile("aathirai")
+    visual = {**profile.visual_identity, "style": bad_style}
+    malformed_profile = replace(profile, visual_identity=visual)
+    prompt = CharacterConsistencyEngine().build_shot_prompt(
+        malformed_profile, "She turns toward the sound.", episode_id="episode-typo",
+    )
+
+    assert "natural human proportions" in prompt
+    assert "prroportions" not in prompt
