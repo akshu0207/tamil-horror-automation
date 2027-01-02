@@ -211,7 +211,7 @@ def test_stale_age_presentation_does_not_override_tamil_source_age():
     from modules.director.character_profiles import CharacterProfile
     from modules.director.models import CharacterBlueprint
 
-    description = "39 \\u0bb5\\u0baf\\u0ba4\\u0bc1; \\u0b95\\u0bc1\\u0b9f\\u0bcd\\u0b9f\\u0bc8\\u0baf\\u0bbe\\u0ba9 \\u0b89\\u0b9f\\u0bb2\\u0bcd."
+    description = "39 \u0bb5\u0baf\u0ba4\u0bc1; \u0b95\u0bc1\u0b9f\u0bcd\u0b9f\u0bc8\u0baf\u0bbe\u0ba9 \u0b89\u0b9f\u0bb2\u0bcd."
     visual = json.dumps({
         "description": description,
         "age_presentation": "25-year-old adult presentation; preserve age.",
