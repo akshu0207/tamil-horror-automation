@@ -7,6 +7,7 @@ model adapter can implement CreativeProvider without changing memory or orchestr
 from __future__ import annotations
 
 from typing import Protocol
+import inspect
 
 from modules.director.memory import DirectorMemory
 from modules.director.audience_intelligence import load_latest_audience_brief
@@ -147,12 +148,17 @@ class DirectorCore:
     def create_next_pitch(self) -> EpisodePitch:
         history = self.memory.recent_pitches(limit=len(SUPPORTED_GENRES) * 3)
         genre = self.genre_policy.choose([pitch.genre for pitch in history])
-        pitch = self.provider.generate_pitch(
-            genre,
-            avoid_titles={item.title for item in history},
-            existing_character_names=self.memory.character_names(),
-            audience_context=load_latest_audience_brief(self.audience_database),
-        )
+        pitch_arguments = {
+            "avoid_titles": {item.title for item in history},
+            "existing_character_names": self.memory.character_names(),
+        }
+        audience_context = load_latest_audience_brief(self.audience_database)
+        # Preserve compatibility with third-party/test providers that implement
+        # the original CreativeProvider signature without audience_context.
+        parameters = inspect.signature(self.provider.generate_pitch).parameters
+        if "audience_context" in parameters:
+            pitch_arguments["audience_context"] = audience_context
+        pitch = self.provider.generate_pitch(genre, **pitch_arguments)
         if pitch.genre != genre:
             raise ValueError("Creative provider returned a pitch in the wrong genre.")
         if self.memory.title_exists(pitch.title):
