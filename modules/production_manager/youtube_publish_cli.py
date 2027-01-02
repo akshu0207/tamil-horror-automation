@@ -39,6 +39,7 @@ def main() -> int:
     result=upload_approved_video(
         youtube,args.video,title=str(metadata.get("title","")),
         description=str(metadata.get("description","")), made_for_kids=made_for_kids,
+        contains_synthetic_media=policy_result["ai_disclosure"] == "required",
         tags=metadata.get("tags",[]),publish_at=args.publish_at,
     )
     print(json.dumps(result,ensure_ascii=False,indent=2))
