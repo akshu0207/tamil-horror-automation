@@ -93,6 +93,10 @@ def test_aathirai_shot_prompt_uses_first_flow_benchmark_and_single_braid_canon()
     )
 
     assert spec.reference_video_path == "assets/characters/aathirai/visual-benchmark-first-flow.mp4"
-    assert "creator-selected first Flow clip" in prompt
+    assert "creator-selected first Flow clip" not in prompt
+    assert "STYLE-ONLY BENCHMARK RULE" in prompt
+    assert "wording and any visible text are explicitly excluded" in prompt
+    assert "NO-ON-SCREEN-TEXT LOCK" in prompt
+    assert "captions, subtitles, title cards, logos" in prompt
     assert "exactly one single long black braid" in prompt
     assert "never twin braids" in prompt
