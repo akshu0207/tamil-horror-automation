@@ -104,6 +104,7 @@ def test_aathirai_shot_prompt_uses_style_only_benchmark_and_single_braid_canon()
 @pytest.mark.parametrize("bad_style", [
     "Cinematic 3D anime with natural human prroportions.",
     "Cinematic 3D anime with natural human prroportionss.",
+    "Cinematic 3D anime with natural human proportions and reestrained stylisation.",
 ])
 def test_shot_prompt_normalizes_misspelled_proportions(bad_style):
     from dataclasses import replace
@@ -117,3 +118,5 @@ def test_shot_prompt_normalizes_misspelled_proportions(bad_style):
 
     assert "natural human proportions" in prompt
     assert "prroportions" not in prompt
+    assert "reestrained" not in prompt
+    assert "restrained stylisation" in prompt
