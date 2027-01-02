@@ -58,6 +58,7 @@ def build_publishing_pack(
     character_names: Iterable[str] = (),
     episode_number: int | None = None,
     language: str = "ta",
+    genre: str = "horror",
     call_to_action: str = "Subscribe for the next chapter.",
 ) -> PublishingPack:
     """Draft concise metadata from creator-supplied facts and keywords.
@@ -72,7 +73,15 @@ def build_publishing_pack(
     if episode_number is not None and episode_number < 1:
         raise ValueError("episode_number must be positive.")
 
-    suffix = " | Tamil Horror Short" if content_format == "short" else " | Tamil Horror Story"
+    genre_labels = {
+        "horror": "Horror", "mystery": "Mystery", "comedy": "Comedy",
+        "fantasy": "Fantasy", "science_fiction": "Sci-Fi", "drama": "Drama",
+        "romance": "Romance", "adventure": "Adventure",
+    }
+    genre_label = genre_labels.get(str(genre).strip().casefold())
+    if not genre_label:
+        raise ValueError(f"Unsupported genre for publishing metadata: {genre}")
+    suffix = f" | Tamil {genre_label} Short" if content_format == "short" else f" | Tamil {genre_label} Story"
     numbered = f" EP {episode_number}" if episode_number is not None else ""
     title_core = title.strip()
     max_core_length = 100 - len(numbered) - len(suffix)
@@ -89,7 +98,7 @@ def build_publishing_pack(
     characters = list(dict.fromkeys(
         str(item).strip() for item in character_names if str(item).strip()
     ))
-    hashtag_candidates = [series_name, "TamilHorror", "TamilStory", *unique_keywords]
+    hashtag_candidates = [series_name, f"Tamil{genre_label.replace('-', '')}", "TamilStory", *unique_keywords]
     hashtags: list[str] = []
     for item in hashtag_candidates:
         tag = _hashtag(item)
@@ -98,7 +107,7 @@ def build_publishing_pack(
         if len(hashtags) == 3:
             break
 
-    tag_candidates = [series_name, "Tamil horror", "Tamil horror story", *unique_keywords, *characters]
+    tag_candidates = [series_name, f"Tamil {genre_label.casefold()}", f"Tamil {genre_label.casefold()} story", *unique_keywords, *characters]
     tags = _clean_tags(tag_candidates)
     character_line = f"Characters: {', '.join(characters)}.\n" if characters else ""
     description = (
