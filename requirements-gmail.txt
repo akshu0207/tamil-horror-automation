@@ -1,0 +1,1 @@
+# Optional dependencies for KadhaiVerse Gmail notifications.\ngoogle-api-python-client>=2.160,<3\ngoogle-auth>=2.38,<3\ngoogle-auth-oauthlib>=1.2,<2\ngoogle-auth-httplib2>=0.2,<1\npython-dotenv>=1.2,<2\n
