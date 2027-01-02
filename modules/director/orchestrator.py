@@ -253,39 +253,36 @@ class AutonomousProductionOrchestrator:
         if run.episode is None or not run.episode.characters:
             raise RuntimeError("Animation export requires the generated episode cast.")
 
-        # Standalone stories have no preconfigured recurring lead. In that case,
-        # create/reuse a canonical bible for the Director-selected first cast member.
-        # This keeps character identity locks available without forcing Aathirai
-        # (or any other series character) into an unrelated story.
+        # Reuse canonical profiles, but repair stale generated ages from the
+        # current episode blueprint. This specifically migrates old fallback-25
+        # profiles without overwriting hand-authored canonical character files.
         profile_directory = self.character_profile_directory
-        if self.lead_character_profile is not None:
-            profile = self.lead_character_profile
-        else:
-            lead = run.episode.characters[0]
+
+        def resolve_episode_profile(character) -> CharacterProfile:
             try:
-                profile = load_character_profile(lead.character_id)
+                return load_character_profile(character.character_id)
             except FileNotFoundError:
                 try:
-                    profile = load_character_profile(lead.character_id, profile_directory)
+                    existing = load_character_profile(character.character_id, profile_directory)
                 except FileNotFoundError:
-                    profile = save_generated_character_profile(lead, profile_directory)
+                    return save_generated_character_profile(character, profile_directory)
+                fresh = CharacterProfile.from_blueprint(character)
+                if existing.age != fresh.age:
+                    return save_generated_character_profile(character, profile_directory)
+                return existing
+
+        lead = run.episode.characters[0]
+        profile = (
+            self.lead_character_profile
+            if self.lead_character_profile is not None
+            else resolve_episode_profile(lead)
+        )
 
         character_profiles: dict[str, CharacterProfile] = {profile.character_id: profile}
         for character in run.episode.characters:
             if character.character_id in character_profiles:
                 continue
-            try:
-                character_profile = load_character_profile(character.character_id)
-            except FileNotFoundError:
-                try:
-                    character_profile = load_character_profile(
-                        character.character_id, profile_directory
-                    )
-                except FileNotFoundError:
-                    character_profile = save_generated_character_profile(
-                        character, profile_directory
-                    )
-            character_profiles[character.character_id] = character_profile
+            character_profiles[character.character_id] = resolve_episode_profile(character)
 
         character_by_name = {
             character.name.casefold(): character
