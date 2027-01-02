@@ -242,7 +242,7 @@ class AutonomousProductionOrchestrator:
 
         No human approval is requested at creative or production stages. The
         final rendered video is the sole user review checkpoint. The default
-        Kling adapter remains a manual-import adapter and never spends credits.
+        Google Flow adapter remains a manual-import adapter and never spends credits.
         """
         if run.status in {"failed", "blocked_by_narrative_review"}:
             raise RuntimeError("Animation prompt export requires a successful creative and narrative run.")
@@ -288,10 +288,6 @@ class AutonomousProductionOrchestrator:
         }
         scenes: list[dict[str, Any]] = []
         for scene in run.blueprint.scenes:
-            dialogue = " ".join(
-                f"{cue.character} says in Tamil: {cue.text}" for cue in scene.dialogue
-            )
-            sounds = "; ".join(scene.sound_cues)
             screenplay_scene = screenplay_scenes.get(scene.scene_number)
             directed_scene = directed_scenes.get(scene.scene_number)
             scene_text = " ".join((
@@ -328,10 +324,6 @@ class AutonomousProductionOrchestrator:
                     f"Visual assets: {', '.join(shot.visual_asset_keys)}.",
                     "On-screen characters: " + ", ".join(scene_character_names) + ".",
                 ]
-                if dialogue:
-                    description_parts.append(f"Dialogue context: {dialogue}.")
-                if sounds:
-                    description_parts.append(f"Sound context for later post-production: {sounds}.")
                 if scene.transition_out:
                     description_parts.append(f"Transition: {scene.transition_out}.")
                 shot_description = " ".join(description_parts)
