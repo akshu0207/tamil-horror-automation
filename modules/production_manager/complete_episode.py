@@ -16,6 +16,7 @@ from modules.production_manager.clip_ingest import import_video_clips
 from modules.production_manager.episode_packager import create_episode_release_files
 from modules.production_manager.store import ProductionStore
 from modules.production_manager.creator_studio import CreatorStudioStore
+from modules.production_manager.policy_gate import build_policy_checklist
 from modules.production_manager.weekly_renderer import render_weekly_release
 from modules.voice_engine.screenplay_voice import generate_screenplay_audio_sync
 
@@ -149,6 +150,10 @@ def complete_episode(production_artifact: str | Path, flow_package: str | Path, 
                     "episode_id": screenplay.episode_id,
                     "source_policy_gate": "passed",
                     "final_video_review_required": True,
+                    "youtube_policy_checklist": build_policy_checklist(
+                        visual_style=str(run.get("visual_style") or "cinematic 3D anime"),
+                        rights_gate_passed=True,
+                    ),
                 },
             ))
 
