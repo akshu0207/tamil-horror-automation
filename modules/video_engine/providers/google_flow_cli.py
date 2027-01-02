@@ -97,11 +97,22 @@ class GoogleFlowCLIProvider:
                     f"Google Flow image-to-video needs a reference image for shot {shot.shot_id}."
                 )
             reference_path = Path(reference).expanduser()
+            if reference_path.suffix.casefold() not in {".png", ".jpg", ".jpeg", ".webp"}:
+                raise ValueError(
+                    f"Google Flow shot {shot.shot_id} requires an image reference; "
+                    "benchmark videos and other video files are never accepted as references."
+                )
             if not reference_path.is_absolute():
                 reference_path = (Path.cwd() / reference_path).resolve()
             prompt = shot.prompt
             if shot.negative_prompt:
                 prompt += "\n\nAvoid: " + shot.negative_prompt
+            prompt += (
+                "\n\nON-SCREEN TEXT EXCLUSION: Generate clean cinematic footage only. "
+                "Do not create or reproduce visible words, captions, subtitles, title cards, "
+                "logos, watermarks, interface elements, or graphic overlays. Ignore any "
+                "wording or overlays that may appear in visual style references."
+            )
             output_path = (clip_directory / f"{shot.shot_id}.mp4").as_posix()
             argv = [
                 "gflow", "video", "i2v", str(reference_path), prompt,
