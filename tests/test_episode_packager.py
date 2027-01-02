@@ -59,3 +59,15 @@ def test_release_plan_requires_director_generated_next_week_teaser():
 def test_release_plan_requires_monday_start():
     with pytest.raises(ValueError, match="Monday"):
         build_episode_release(artifact(), date(2027, 1, 5))
+
+
+
+def test_non_horror_episode_gets_genre_correct_metadata_and_flow_instructions():
+    data = artifact()
+    data["run"]["screenplay"]["genre"] = "romance"
+    result = build_episode_release(data, date(2027, 1, 4))
+    pack = next(iter(result["youtube_metadata"].values()))
+    assert "Tamil Romance" in pack["title"]
+    assert any("Tamil romance" in tag for tag in pack["tags"])
+    assert not any("horror" in tag.casefold() for tag in pack["tags"])
+    assert "Google Flow" in result["short_video_plan"][0]["assembly"]
