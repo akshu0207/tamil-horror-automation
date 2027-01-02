@@ -62,12 +62,25 @@ python -m modules.production_manager.director_cli --provider offline --character
 
 The default creative model is `gpt-6.2-sol`. ChatGPT subscription access does not include API credits; API usage is billed separately. The repository does not send a request until the API key is configured and the explicit paid-usage opt-in is enabled.
 
+Copy `.env.example` to `.env` in the repository root, then set your key locally. The Director CLI loads this file automatically (without overriding environment variables already set in your shell).
+
 ```powershell
-$env:OPENAI_API_KEY = "YOUR_API_KEY"
-$env:OPENAI_ALLOW_PAID_USAGE = "true"
-$env:OPENAI_MODEL = "gpt-6.2-sol"
-$env:OPENAI_MONTHLY_BUDGET_USD = "5.00"
-$env:OPENAI_MAX_OUTPUT_TOKENS = "12000"
+Copy-Item .env.example .env
+notepad .env
+```
+
+Keep these safety defaults initially:
+
+```dotenv
+OPENAI_ALLOW_PAID_USAGE=false
+OPENAI_MONTHLY_BUDGET_USD=5.00
+OPENAI_MODEL=gpt-6.2-sol
+OPENAI_MAX_OUTPUT_TOKENS=12000
+```
+
+Before the first paid run, set a hard monthly spending limit in the OpenAI Platform, then change `OPENAI_ALLOW_PAID_USAGE=true` in your local `.env`. Never paste the API key into chat or commit `.env`.
+
+```powershell
 python -m modules.production_manager.director_cli --provider openai --character aathirai
 ```
 
