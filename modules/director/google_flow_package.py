@@ -166,8 +166,6 @@ class GoogleFlowPackageBuilder:
             suggested_settings={
                 "mode": "image_to_video",
                 "aspect_ratio": "9:16",
-                "quality": "draft_or_lowest_available",
-                "duration_seconds": duration_seconds,
                 "sound_generation": False,
                 "note": "Suggestions only; verify current model options, duration and credit quote in Google Flow before generation.",
             },
