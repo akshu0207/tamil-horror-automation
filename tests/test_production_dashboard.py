@@ -1,4 +1,4 @@
-from modules.production_manager.dashboard import build_dashboard_payload
+from modules.production_manager.dashboard import DASHBOARD_HTML, build_dashboard_payload
 from modules.production_manager.store import ProductionStore
 
 
@@ -16,3 +16,18 @@ def test_dashboard_payload_is_json_serializable(tmp_path):
 
     payload = build_dashboard_payload(ProductionStore(tmp_path / "dashboard.db"))
     assert json.loads(json.dumps(payload))["counts"]["shots"] == 0
+
+
+
+def test_dashboard_exposes_google_flow_and_latest_director_episode(tmp_path):
+    store = ProductionStore(tmp_path / "dashboard-flow.db")
+    store.create_episode("aathirai-episode-001", "மறைந்த முகவரி", status="awaiting_assets")
+    store.record_budget("2027-01", 26, verified=True)
+
+    payload = build_dashboard_payload(store)
+
+    assert payload["episodes"][0]["title"] == "மறைந்த முகவரி"
+    assert payload["latest_budget"]["provider"] == "google_flow"
+    assert "Director pipeline" in DASHBOARD_HTML
+    assert "Google Flow" in DASHBOARD_HTML
+    assert "Kling" not in DASHBOARD_HTML
