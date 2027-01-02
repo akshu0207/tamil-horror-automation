@@ -109,11 +109,12 @@ def test_outbox_prefers_smtp_when_app_password_is_configured(tmp_path, monkeypat
 
 
 
-def test_outbox_prefers_brevo_when_api_key_is_configured(tmp_path, monkeypatch):
+def test_outbox_prefers_brevo_smtp_when_credentials_are_configured(tmp_path, monkeypatch):
     from modules.production_manager import brevo_notifications
 
     monkeypatch.setenv("KADHOVIYAM_NOTIFICATION_EMAIL", "kadhoviyam@gmail.com")
-    monkeypatch.setenv("BREVO_API_KEY", "local-test-key")
+    monkeypatch.setenv("BREVO_SMTP_LOGIN", "smtp-login")
+    monkeypatch.setenv("BREVO_SMTP_KEY", "local-test-key")
     monkeypatch.setenv("KADHOVIYAM_GMAIL_APP_PASSWORD", "do-not-use-gmail-smtp")
     outbox = NotificationOutbox(tmp_path / "production.db")
     outbox.enqueue(
