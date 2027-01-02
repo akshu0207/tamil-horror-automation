@@ -93,10 +93,10 @@ class NotificationOutbox:
             ).fetchall()
         if not rows:
             return {"sent": 0, "pending": 0, "setup_required": None}
-        from modules.production_manager.gmail_notifications import send_email_smtp
+        brevo_key = os.getenv("BREVO_API_KEY", "").strip()
         use_smtp = bool(os.getenv("KADHOVIYAM_GMAIL_APP_PASSWORD", "").strip())
         service = None
-        if not use_smtp:
+        if not brevo_key and not use_smtp:
             try:
                 from modules.production_manager.gmail_notifications import build_gmail_service
                 service = build_gmail_service(client_secrets, token_file)
@@ -106,7 +106,11 @@ class NotificationOutbox:
         sent = 0
         for row in rows:
             try:
-                if use_smtp:
+                if brevo_key:
+                    from modules.production_manager.brevo_notifications import send_email_brevo
+                    result = send_email_brevo(recipient=recipient, subject=row["subject"], body=row["body"])
+                elif use_smtp:
+                    from modules.production_manager.gmail_notifications import send_email_smtp
                     result = send_email_smtp(recipient=recipient, subject=row["subject"], body=row["body"])
                 else:
                     from modules.production_manager.gmail_notifications import send_email
