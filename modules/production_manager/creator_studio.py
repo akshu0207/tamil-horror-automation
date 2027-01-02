@@ -38,6 +38,20 @@ class CreatorStudioStore:
                 )
             """)
             db.execute("CREATE INDEX IF NOT EXISTS idx_release_reviews_status ON release_reviews(status, submitted_at)")
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS review_rework_requests (
+                    id INTEGER PRIMARY KEY,
+                    review_id INTEGER NOT NULL REFERENCES release_reviews(id),
+                    feedback TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'queued'
+                        CHECK(status IN ('queued','in_progress','completed','failed')),
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    result_review_id INTEGER,
+                    error TEXT NOT NULL DEFAULT ''
+                )
+            """)
+            db.execute("CREATE INDEX IF NOT EXISTS idx_review_rework_status ON review_rework_requests(status, created_at)")
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.database, timeout=15)
@@ -103,6 +117,93 @@ class CreatorStudioStore:
             db.execute(
                 "UPDATE release_reviews SET status=?, decision_at=?, decision_note=? WHERE id=?",
                 ("approved" if approved else "rejected", self._now(), note.strip(), review_id),
+            )
+
+    def request_rework(self, review_id: int, *, feedback: str) -> int:
+        """Queue creator feedback for a rejected final video.
+
+        The queue is durable and deliberately does not mark the old review as
+        approved or publish it. A production worker must claim and execute the
+        request, then submit the newly rendered complete video as a new review.
+        """
+        note = feedback.strip()
+        if not note:
+            raise ValueError("Rework feedback is required.")
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT status FROM release_reviews WHERE id=?", (review_id,)
+            ).fetchone()
+            if row is None:
+                raise ValueError("Review item not found.")
+            if row["status"] != "rejected":
+                raise ValueError("Rework can only be requested for a rejected video.")
+            active = db.execute(
+                """SELECT id FROM review_rework_requests
+                   WHERE review_id=? AND status IN ('queued','in_progress')
+                   ORDER BY id DESC LIMIT 1""", (review_id,)
+            ).fetchone()
+            if active is not None:
+                raise ValueError("A rework request is already active for this rejected video.")
+            now = self._now()
+            cur = db.execute(
+                """INSERT INTO review_rework_requests
+                   (review_id, feedback, status, created_at, updated_at)
+                   VALUES (?, ?, 'queued', ?, ?)""",
+                (review_id, note, now, now),
+            )
+            return int(cur.lastrowid)
+
+    def list_rework_requests(self, limit: int = 100) -> list[dict[str, Any]]:
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT q.*, r.content_key, r.title, r.video_path
+                   FROM review_rework_requests q
+                   JOIN release_reviews r ON r.id=q.review_id
+                   ORDER BY q.created_at DESC, q.id DESC LIMIT ?""", (limit,)
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def claim_rework(self, request_id: int) -> dict[str, Any]:
+        """Atomically move a queued rework request to in_progress."""
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT q.*, r.content_key, r.title, r.video_path
+                   FROM review_rework_requests q
+                   JOIN release_reviews r ON r.id=q.review_id
+                   WHERE q.id=?""", (request_id,)
+            ).fetchone()
+            if row is None:
+                raise ValueError("Rework request not found.")
+            if row["status"] != "queued":
+                raise ValueError("Only queued rework requests can be claimed.")
+            db.execute(
+                "UPDATE review_rework_requests SET status='in_progress', updated_at=? WHERE id=?",
+                (self._now(), request_id),
+            )
+            return dict(row)
+
+    def finish_rework(self, request_id: int, *, result_review_id: int | None = None,
+                      error: str = "") -> None:
+        """Record worker outcome; a successful result must be a new pending review."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT status FROM review_rework_requests WHERE id=?", (request_id,)
+            ).fetchone()
+            if row is None:
+                raise ValueError("Rework request not found.")
+            if row["status"] != "in_progress":
+                raise ValueError("Only in-progress rework requests can be completed.")
+            if result_review_id is not None:
+                result = db.execute(
+                    "SELECT status FROM release_reviews WHERE id=?", (result_review_id,)
+                ).fetchone()
+                if result is None or result["status"] != "pending":
+                    raise ValueError("Rework result must point to a new pending review.")
+            status = "failed" if error.strip() else "completed"
+            db.execute(
+                """UPDATE review_rework_requests
+                   SET status=?, updated_at=?, result_review_id=?, error=? WHERE id=?""",
+                (status, self._now(), result_review_id, error.strip(), request_id),
             )
 
     def media_path(self, review_id: int, *, thumbnail: bool = False) -> Path:
