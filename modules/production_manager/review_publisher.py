@@ -52,8 +52,9 @@ def publish_approved_review(
         result = upload_approved_video(
             youtube, review["video_path"], title=review["title"],
             description=review["description"] or "Kadhoviyam original story.",
-            made_for_kids=made_for_kids, tags=checks.get("youtube_tags", []),
-            privacy_status="private",
+            made_for_kids=made_for_kids,
+            contains_synthetic_media=policy_review["checks"]["ai_disclosure"] == "required",
+            tags=checks.get("youtube_tags", []), privacy_status="private",
         )
         store.set_publish_status(
             review_id, status="uploaded",
