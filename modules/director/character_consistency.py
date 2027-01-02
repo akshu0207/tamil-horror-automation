@@ -126,6 +126,10 @@ class CharacterConsistencyEngine:
         style = (spec.style.replace("reestrained", "restrained")
                  .replace("prroportionss", "proportions")
                  .replace("prroportions", "proportions"))
+        # Keep the canonical visual treatment present even when an upstream
+        # profile contains only a spelling error in its proportions wording.
+        if "restrained stylisation" not in style.casefold():
+            style = style.rstrip(". ") + " with restrained stylisation"
         outfit = spec.canonical_outfit
         variation_note = ""
         if variation is not None:
