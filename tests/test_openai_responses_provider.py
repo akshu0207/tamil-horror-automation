@@ -62,7 +62,8 @@ def test_openai_responses_provider_generates_tamil_pitch_and_uses_structured_out
         return_value=FakeResponse(response_for(data)),
     ) as mocked:
         pitch = provider.generate_pitch(
-            "horror", avoid_titles=set(), existing_character_names=set()
+            "horror", avoid_titles=set(), existing_character_names=set(),
+            audience_context="Continuation interest: viewers requested a follow-up; only continue if earned.",
         )
 
     request = mocked.call_args.args[0]
@@ -73,6 +74,7 @@ def test_openai_responses_provider_generates_tamil_pitch_and_uses_structured_out
     assert payload["text"]["format"]["type"] == "json_schema"
     assert payload["text"]["format"]["strict"] is True
     assert payload["store"] is False
+    assert "Continuation interest" in payload["input"][1]["content"]
     assert pitch.title == "நிழலின் மறுபக்கம்"
     assert pitch.language == "ta"
     assert pitch.characters[0].name == "மாலதி"
